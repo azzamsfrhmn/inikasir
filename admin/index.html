@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=60">
+<link rel="stylesheet" href="../assets/app.css?v=61">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -730,9 +730,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=60"></script>
+<script src="../config.js?v=61"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=60"></script>
+<script src="../assets/common.js?v=61"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -1417,7 +1417,6 @@ async function renderAnalysis() {
   const last7 = open.filter((d) => past.indexOf(d) < 7);
   const avgUpto = avg(last7.length ? last7 : open, (d) => d.upto);
   const avgBiaya = avg(last7.length ? last7 : open, (d) => d.biaya);
-  const laba7 = past.slice(0, 6).reduce((x, d) => x + d.omzet - d.hpp - d.biaya, 0) + laba;   // 7 hari termasuk hari ini
 
   const why = [], todo = [];
   const add = (lvl, title, text, fix) => { why.push({ lvl, title, text }); if (fix) todo.push({ lvl, fix }); };
@@ -1438,7 +1437,7 @@ async function renderAnalysis() {
     cT.filter((c) => c.type === "keluar" && !c.cat.startsWith("Prive") && !c.advance_id).forEach((c) => (cats[c.cat] = (cats[c.cat] || 0) + c.amount));
     const top = Object.entries(cats).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([n, v]) => `${n} ${rp(v)} (${Math.round((v / biaya) * 100)}%)`).join(", ");
     if (avgBiaya > 0 && biaya > avgBiaya * 1.6) add(laba < 0 ? "bad" : "warn", "Pengeluaran hari ini jauh di atas biasanya", `Keluar ${rp(biaya)}, biasanya ${rp(avgBiaya)} per hari. Terbesar: ${top}.`,
-      "Kalau ini belanja stok untuk beberapa hari, rugi hari ini wajar karena biayanya dihitung di hari belanja. Nilai untung dari periode 7 hari, jangan per hari. Kalau bukan, cek apakah ada belanja yang bisa dikurangi atau dibeli lebih murah.");
+      "Kurangi belanja hari ini: beli bahan secukupnya untuk 1 sampai 2 hari saja, dan bandingkan harga di pemasok lain sebelum belanja besar.");
     else if (laba < 0) add("bad", "Pengeluaran lebih besar dari penjualan", `Keluar ${rp(biaya)}${h.hpp ? ` + modal barang ${rp(h.hpp)}` : ""}, penjualan ${rp(omzet)}. Terbesar: ${top}.`,
       "Tahan belanja yang tidak mendesak sampai penjualan menutupnya. Belanja bahan secukupnya untuk 1 sampai 2 hari.");
   }
@@ -1449,6 +1448,27 @@ async function renderAnalysis() {
   if (bahanBaku && h.hpp > 0 && soldWithCost.length)
     add("warn", "Biaya bahan mungkin terhitung dua kali", `${soldWithCost.slice(0, 3).join(", ")} punya harga modal, dan hari ini juga ada belanja bahan baku.`,
       "Untuk produk buatan sendiri, kosongkan harga modal di menu Produk. Biayanya sudah masuk dari belanja bahan, jadi untung dihitung lebih tepat.");
+
+  // 3b. balik modal hari ini & promosi
+  const q14 = {};
+  tx.filter((t) => (now - new Date(t.time)) / 864e5 <= 14).forEach((t) => t.items.forEach((i) => (q14[i.name] = (q14[i.name] || 0) + i.qty)));
+  const star = Object.entries(q14).sort((x, y) => y[1] - x[1]).map(([n]) => prods.find((pp) => pp.name === n)).filter((pp) => pp && pp.active)[0];
+  const salesDown = open.length >= 2 && avgUpto > 0 && (omzet - avgUpto) / avgUpto <= -0.25;
+  if (laba < 0) {
+    const need = -laba, unit = star ? star.price - (cost[star.id] || 0) : 0;
+    add("bad", `Butuh tambahan penjualan ${rp(need)} untuk balik modal hari ini`,
+      star && unit > 0 ? `Setara kira-kira ${Math.ceil(need / unit)} ${star.name} lagi (untung ${rp(unit)} per pcs${cost[star.id] ? "" : ", modal produk belum diisi"}).` : "Dorong penjualan sampai toko tutup.");
+  }
+  if (laba < 0 || salesDown) {
+    const name = star ? star.name : "produk terlaris";
+    const sepi = (() => { const hrs = Array(24).fill(0); open.forEach((d) => d.tx.forEach((t) => hrs[new Date(t.time).getHours()]++)); const act = hrs.map((n, hh) => [hh, n]).filter((x) => x[1]); if (act.length < 3) return null; const mx = Math.max(...act.map((x) => x[1])), mn = act.sort((x, y) => x[1] - y[1])[0]; return mn[1] <= mx * 0.5 ? mn[0] : null; })();
+    [
+      `Promosi hari ini juga: posting foto ${name} di Status WhatsApp dan grup warga sekitar, sebut lokasi dan jam buka. Promosi gratis ini paling cepat mendatangkan pembeli.`,
+      `Buat paket hemat, misalnya 5 ${name} harga sedikit lebih murah dari beli satuan. Pembeli belanja lebih banyak sekali beli, untung per transaksi naik.`,
+      sepi != null ? `Beri promo di jam sepi (sekitar ${String(sepi).padStart(2, "0")}.00), misalnya beli 10 gratis 1, supaya jam sepi tetap ada penjualan.` : "Beri promo beli 10 gratis 1 untuk pembeli langganan supaya mereka kembali.",
+      "Tawarkan icip gratis ke orang yang lewat. Untuk jajanan, mencoba langsung sering bikin orang jadi beli.",
+    ].forEach((fix) => todo.push({ lvl: "bad", fix }));
+  }
 
   // 4. harga jual di bawah / terlalu dekat modal
   const loss = prods.filter((p) => p.active && cost[p.id] && cost[p.id] >= p.price);
@@ -1519,7 +1539,7 @@ async function renderAnalysis() {
         <tr><td>Penjualan</td><td>${rp(omzet)}</td></tr>
         ${h.hpp ? `<tr><td>Modal barang terjual</td><td>− ${rp(h.hpp)}</td></tr>` : ""}
         <tr><td>Pengeluaran usaha</td><td>− ${rp(biaya)}</td></tr>
-        <tr class="sum"><td>Untung 7 hari terakhir</td><td class="${laba7 < 0 ? "amt-out" : ""}">${laba7 < 0 ? "−" : ""}${rp(Math.abs(laba7))}</td></tr>
+        <tr class="sum"><td>${laba < 0 ? "Rugi" : "Untung"} hari ini</td><td class="${laba < 0 ? "amt-out" : ""}">${laba < 0 ? "−" : ""}${rp(Math.abs(laba))}</td></tr>
       </table>
     </div>
     <div class="card" style="margin-bottom:12px">
@@ -1528,7 +1548,7 @@ async function renderAnalysis() {
     </div>
     <div class="card" style="margin-bottom:12px">
       <h3 style="margin-bottom:8px">Saran supaya lebih untung</h3>
-      ${todo.length ? `<ol class="an-todo">${todo.map((t) => `<li class="${t.lvl}">${esc(t.fix)}</li>`).join("")}</ol>` : `<div class="empty">Belum ada saran. Teruskan seperti sekarang.</div>`}
+      ${todo.length ? `<ol class="an-todo">${todo.slice(0, 8).map((t) => `<li class="${t.lvl}">${esc(t.fix)}</li>`).join("")}</ol>` : `<div class="empty">Belum ada saran. Teruskan seperti sekarang.</div>`}
     </div>
     <div class="card">
       <h3 style="margin-bottom:4px">Perkiraan besok (${HARI[tm.getDay()]})</h3>
