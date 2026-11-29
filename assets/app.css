@@ -663,3 +663,6 @@ header.top .hdr-stat{margin-left:auto}
 .recipe-new{display:flex;flex-direction:column;gap:8px}
 .recipe-row{align-items:start}
 .recipe-row [data-ru]{padding-top:14px}
+.prod-recipe{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.45}
+.prod-recipe span{white-space:nowrap}
+.prod-recipe .bad{color:var(--bad);font-weight:600}
