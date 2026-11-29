@@ -1,7 +1,8 @@
 {
-  "version": "1.25",
+  "version": "1.26",
   "date": "2026-11-30",
   "notes": [
-    "Tampilan uang di laci & rekening di HP kasir dirapikan: kotak sejajar dengan tab"
+    "Produk terhubung dengan bahan: atur bahan yang dipakai tiap produk, stok bahan berkurang otomatis saat terjual",
+    "Satuan bahan sekarang pilihan dropdown biasa, ada pilihan Lainnya"
   ]
 }

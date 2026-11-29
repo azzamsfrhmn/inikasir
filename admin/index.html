@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=42">
+<link rel="stylesheet" href="../assets/app.css?v=43">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -476,6 +476,12 @@
   <div><div class="row" style="justify-content:space-between;align-items:baseline"><label class="f" for="pCat">Kategori</label><button type="button" class="linkbtn" id="pCatManage" style="min-height:32px;padding:0">Kelola kategori</button></div>
     <select class="in" id="pCat"></select>
     <div class="muted" id="pCatHint" style="font-size:13px;margin-top:6px" hidden>Belum ada kategori. Tekan <b>Kelola kategori</b> untuk membuat, misalnya Gorengan atau Minuman.</div></div>
+  <div id="pRecipeWrap" hidden>
+    <div class="f">Bahan yang dipakai (per 1 produk terjual)</div>
+    <div id="pRecipe" class="recipe"></div>
+    <button type="button" class="btn ghost small" id="pRecipeAdd" data-ic="plus">Tambah bahan</button>
+    <div class="muted" id="pRecipeHint" style="font-size:13px;margin-top:6px">Setiap produk ini terjual, stok bahan berkurang otomatis. Batal transaksi mengembalikannya.</div>
+  </div>
   <label class="row" style="font-size:14px;min-height:44px"><input type="checkbox" id="pActive" checked> Tampilkan di kasir</label>
   <div class="err" id="pErr"></div>
   <div class="row modal-actions">
@@ -557,7 +563,8 @@
   <h2 id="meTitle" style="margin:0">Tambah bahan</h2>
   <div><label class="f" for="meName">Nama bahan</label><input class="in" id="meName" maxlength="60" placeholder="Contoh: Ikan tenggiri, Tepung sagu, Gas 3 kg"></div>
   <div class="row" style="gap:10px">
-    <div class="grow"><label class="f" for="meUnit">Satuan</label><input class="in" id="meUnit" maxlength="15" list="meUnits" placeholder="kg"><datalist id="meUnits"><option value="kg"><option value="gram"><option value="liter"><option value="pcs"><option value="bungkus"><option value="tabung"><option value="ikat"><option value="karung"><option value="balok"></datalist></div>
+    <div class="grow"><label class="f" for="meUnit">Satuan</label><select class="in" id="meUnit"><option value="pcs">pcs</option><option value="kg">kg</option><option value="gram">gram</option><option value="liter">liter</option><option value="ml">ml</option><option value="bungkus">bungkus</option><option value="pack">pack</option><option value="botol">botol</option><option value="tabung">tabung</option><option value="ikat">ikat</option><option value="butir">butir</option><option value="buah">buah</option><option value="karung">karung</option><option value="balok">balok</option><option value="__other">Lainnya...</option></select>
+      <input class="in" id="meUnitOther" maxlength="15" placeholder="Tulis satuan" style="margin-top:8px" hidden></div>
     <div class="grow"><label class="f" for="meMin">Batas menipis</label><input class="in num" id="meMin" inputmode="decimal" placeholder="0"></div>
   </div>
   <div id="meStartWrap"><label class="f" for="meStart">Stok sekarang (opsional)</label><input class="in num" id="meStart" inputmode="decimal" placeholder="0"></div>
@@ -647,9 +654,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=42"></script>
+<script src="../config.js?v=43"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=42"></script>
+<script src="../assets/common.js?v=43"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -1671,6 +1678,11 @@ function setProdTab(t) {
 
 /* ---------- Bahan (migrasi 012): karyawan hanya menambah, pemilik mengatur semuanya ---------- */
 let materials = [], matMoves = [], matReady = false, matSel = null, matKind = "masuk";
+const MAT_UNITS = ["pcs", "kg", "gram", "liter", "ml", "bungkus", "pack", "botol", "tabung", "ikat", "butir", "buah", "karung", "balok"];
+$("#meUnit").addEventListener("change", () => {
+  const other = $("#meUnit").value === "__other";
+  $("#meUnitOther").hidden = !other; if (other) $("#meUnitOther").focus();
+});
 const fmtQty = (n) => Number(n).toLocaleString("id-ID", { maximumFractionDigits: 2 });
 function parseQty(v) {
   v = String(v).trim().replace(/\s/g, "");
@@ -1724,7 +1736,9 @@ function renderMaterials() {
 function openMatEdit(id) {
   matSel = id ? materials.find((x) => x.id === id) : null;
   $("#meTitle").textContent = matSel ? "Ubah bahan" : "Tambah bahan";
-  $("#meName").value = matSel ? matSel.name : ""; $("#meUnit").value = matSel ? matSel.unit : "";
+  $("#meName").value = matSel ? matSel.name : "";
+  const unit = matSel ? matSel.unit : "kg", known = MAT_UNITS.includes(unit);
+  $("#meUnit").value = known ? unit : "__other"; $("#meUnitOther").value = known ? "" : unit; $("#meUnitOther").hidden = known;
   $("#meMin").value = matSel && matSel.min_stock ? fmtQty(matSel.min_stock) : "";
   $("#meStart").value = ""; $("#meStartWrap").hidden = !!matSel;
   $("#meActive").checked = matSel ? matSel.active : true; $("#meActiveWrap").hidden = !matSel;
@@ -1732,7 +1746,8 @@ function openMatEdit(id) {
   openModal("mMatEdit"); setTimeout(() => $("#meName").focus(), 60);
 }
 async function saveMatEdit() {
-  const name = $("#meName").value.trim(), unit = $("#meUnit").value.trim() || "pcs";
+  const name = $("#meName").value.trim();
+  const unit = ($("#meUnit").value === "__other" ? $("#meUnitOther").value.trim() : $("#meUnit").value) || "pcs";
   const min = $("#meMin").value.trim() === "" ? 0 : parseQty($("#meMin").value);
   const start = $("#meStart").value.trim() === "" ? 0 : parseQty($("#meStart").value);
   if (!name) return ($("#meErr").textContent = "Isi nama bahan.");
@@ -2011,9 +2026,68 @@ function openProd(pid) {
   fillCatSelect(pid ? p.cat || "" : prodCat && prodCat !== "__low" ? prodCat : ""); $("#pActive").checked = p.active !== false;
   $("#pDelete").hidden = !pid; $("#pErr").textContent = "";
   updateMargin();
+  loadRecipe(pid);
   openModal("mProd");
   if (!pid) setTimeout(() => $("#pName").focus(), 50);
 }
+/* ---------- Resep: bahan yang dipakai produk (migrasi 016) ---------- */
+let recipeReady = false;
+function parseQty3(v) {
+  v = String(v).trim().replace(/\s/g, "").replace(",", ".");
+  const n = Number(v);
+  return v !== "" && isFinite(n) ? Math.round(n * 1000) / 1000 : NaN;
+}
+function recipeRow(mid = "", qty = "") {
+  const opts = materials.map((m) => `<option value="${m.id}" data-unit="${esc(m.unit)}"${m.id === mid ? " selected" : ""}>${esc(m.name)}</option>`).join("");
+  const unit = (materials.find((m) => m.id === mid) || materials[0] || { unit: "" }).unit;
+  const div = document.createElement("div");
+  div.className = "recipe-row";
+  div.innerHTML = `<select class="in" data-rm aria-label="Bahan">${opts}</select>
+    <input class="in num" data-rq inputmode="decimal" placeholder="0" aria-label="Jumlah" value="${qty === "" ? "" : String(qty).replace(".", ",")}">
+    <span class="muted" data-ru>${esc(unit)}</span>
+    <button type="button" class="iconbtn" data-rdel aria-label="Hapus bahan ini">${ic("x")}</button>`;
+  $("#pRecipe").appendChild(div);
+}
+async function loadRecipe(pid) {
+  $("#pRecipe").innerHTML = "";
+  $("#pRecipeWrap").hidden = true; recipeReady = false;
+  if (!matReady) return;
+  if (!materials.length) {
+    $("#pRecipeWrap").hidden = false; $("#pRecipeAdd").hidden = true;
+    $("#pRecipeHint").textContent = "Belum ada bahan. Tambahkan dulu di tab Bahan, lalu atur di sini.";
+    return;
+  }
+  const r = pid ? await sb.from("product_materials").select("material_id,qty").eq("product_id", pid)
+    : await sb.from("product_materials").select("material_id").limit(1);
+  if (r.error) return;   // migrasi 016 belum dipasang
+  recipeReady = true;
+  $("#pRecipeWrap").hidden = false; $("#pRecipeAdd").hidden = false;
+  $("#pRecipeHint").textContent = "Setiap produk ini terjual, stok bahan berkurang otomatis. Batal transaksi mengembalikannya.";
+  if (pid) r.data.forEach((x) => recipeRow(x.material_id, +x.qty));
+}
+async function saveRecipe(id) {
+  const rows = {};
+  for (const el of $$("#pRecipe .recipe-row")) {
+    const mid = el.querySelector("[data-rm]").value, raw = el.querySelector("[data-rq]").value.trim();
+    if (!mid || raw === "") continue;
+    const q = parseQty3(raw);
+    if (!(q > 0)) return { message: "Jumlah bahan harus lebih dari 0. Contoh: 0,05 atau 1." };
+    rows[mid] = (rows[mid] || 0) + q;
+  }
+  const del = await sb.from("product_materials").delete().eq("product_id", id);
+  if (del.error) return del.error;
+  const list = Object.entries(rows).map(([material_id, qty]) => ({ product_id: id, material_id, store_id: shop.id, qty }));
+  if (!list.length) return null;
+  const ins = await sb.from("product_materials").insert(list);
+  return ins.error || null;
+}
+$("#pRecipeAdd").addEventListener("click", () => { recipeRow(); const r = $$("#pRecipe [data-rq]"); r[r.length - 1].focus(); });
+$("#pRecipe").addEventListener("change", (e) => {
+  const sel = e.target.closest("[data-rm]"); if (!sel) return;
+  sel.parentElement.querySelector("[data-ru]").textContent = sel.selectedOptions[0] ? sel.selectedOptions[0].dataset.unit : "";
+});
+$("#pRecipe").addEventListener("click", (e) => { const b = e.target.closest("[data-rdel]"); if (b) b.parentElement.remove(); });
+
 function updateMargin() { $("#pMargin").textContent = marginText(parseNum($("#pPrice").value), parseNum($("#pCost").value)); }
 async function saveProd() {
   const name = $("#pName").value.trim(), price = parseNum($("#pPrice").value);
@@ -2024,6 +2098,7 @@ async function saveProd() {
   let id = editingPid, error;
   if (id) ({ error } = await sb.from("products").update(row).eq("id", id));
   else { const r = await sb.from("products").insert({ ...row, store_id: shop.id, ...(stockReady ? { track_stock: true } : {}) }).select("id").single(); error = r.error; id = r.data && r.data.id; }
+  if (!error && recipeReady) error = await saveRecipe(id);
   if (!error && stockReady) {
     const cost = parseNum($("#pCost").value);
     if (cost !== (costMap[id] || 0)) ({ error } = await sb.from("product_costs").upsert({ product_id: id, store_id: shop.id, cost }));

@@ -654,3 +654,8 @@ header.top .hdr-stat{margin-left:auto}
 .kasbox span{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .kasbox span .ic{width:16px;height:16px}
 .kasbox b{font-size:18px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Resep: bahan yang dipakai produk (admin) */
+.recipe{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.recipe:empty{display:none}
+.recipe-row{display:grid;grid-template-columns:minmax(0,1fr) 84px auto 44px;gap:8px;align-items:center}
+.recipe-row [data-ru]{font-size:14px;min-width:36px}
