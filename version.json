@@ -1,9 +1,7 @@
 {
-  "version": "1.39",
+  "version": "1.40",
   "date": "2026-11-30",
   "notes": [
-    "Keuangan sekarang khusus hari ini: kas, tutup toko, catatan kas hari ini, kasbon",
-    "Laporan menampilkan rincian keuangan per periode: uang keluar per jenis, semua catatan, unduh CSV",
-    "Laporan: kasbon tidak dihitung sebagai pengeluaran usaha"
+    "Laporan dibagi tab: Ringkasan, Produk, Keuangan, Harian"
   ]
 }
