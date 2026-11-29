@@ -711,3 +711,19 @@ header.top .hdr-stat{margin-left:auto}
 .dd-row:last-child{border-bottom:0}
 .dd-row .muted{font-size:13px}
 .dd .grp-v{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+/* Analisis toko (admin) */
+.an-status .k{font-size:14px;color:var(--muted);font-weight:600}
+.an-status .v{font-size:34px;font-weight:800;letter-spacing:-.02em}
+.an-status.bad .v{color:var(--bad)}
+.an-status.ok .v{color:var(--leaf-ink)}
+.an-item{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}
+.an-item:last-child{border-bottom:0}
+.an-item .muted{font-size:13.5px;margin-top:2px}
+.an-ic{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff;margin-top:1px}
+.an-item.bad .an-ic{background:var(--bad)}
+.an-item.warn .an-ic{background:#c98a14}
+.an-item.good .an-ic{background:var(--leaf)}
+.an-item.info .an-ic{background:var(--faint)}
+.an-todo{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.5}
+.an-todo li.bad::marker{color:var(--bad);font-weight:800}
+.an-todo li.warn::marker{color:#c98a14;font-weight:800}

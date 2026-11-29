@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=59">
+<link rel="stylesheet" href="../assets/app.css?v=60">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -196,8 +196,34 @@
 
   <!-- ========== KEUANGAN ========== -->
   <section class="page" id="pg-keuangan">
-    <div style="margin:0 2px 12px"><h2 style="margin:0">Keuangan hari ini</h2>
+    <div style="margin:0 2px 12px"><h2 style="margin:0">Keuangan</h2>
       <p class="muted" id="finToday" style="margin:2px 0 0;font-size:14px"></p></div>
+    <div class="seg" id="finTabs" role="tablist" aria-label="Bagian keuangan" style="margin-bottom:12px">
+      <button data-ftab="hari" class="active">Hari ini</button>
+      <button data-ftab="riwayat">Riwayat transaksi</button>
+    </div>
+    <div data-fpart="riwayat" hidden>
+    <div class="hist-nav">
+      <button class="btn ghost hist-arrow" id="histPrev" aria-label="Hari sebelumnya">&lsaquo;</button>
+      <label class="hist-date" for="histDate"><span class="hist-day" id="histLabel"></span><span class="hist-sub" data-ic="calendar">Ganti tanggal</span>
+        <input type="date" id="histDate" aria-label="Pilih tanggal"></label>
+      <button class="btn ghost hist-arrow" id="histNext" aria-label="Hari berikutnya">&rsaquo;</button>
+    </div>
+    <div class="chips" style="margin:0 0 12px">
+      <button class="chip" id="histToday">Hari ini</button>
+      <button class="chip" id="histYesterday">Kemarin</button>
+    </div>
+    <div id="histSplit" style="margin-bottom:12px"></div>
+    <div class="search" data-ic="search" style="margin-bottom:10px"><input class="in" id="histQ" type="search" placeholder="Cari produk, no. transaksi, HP" aria-label="Cari transaksi"></div>
+    <div class="seg seg4" id="histFilter" style="margin-bottom:12px">
+      <button data-hf="semua" class="active">Semua</button>
+      <button data-hf="tunai">Tunai</button>
+      <button data-hf="qris">QRIS</button>
+      <button data-hf="batal">Batal</button>
+    </div>
+    <div class="card"><div class="list" id="histList"></div></div>
+    </div>
+    <div data-fpart="hari">
     <div class="period" hidden>
       <div class="chips" id="finRanges" role="group" aria-label="Pilih periode">
         <button class="chip" data-frange="today">Hari ini</button>
@@ -240,29 +266,15 @@
       <div class="list" id="finList"></div>
       <p class="muted" style="font-size:13px;margin:12px 0 0">Untung, uang keluar per jenis, dan catatan hari-hari sebelumnya ada di menu <b>Laporan</b>.</p>
     </div>
+    </div>
   </section>
 
   <!-- ========== RIWAYAT ========== -->
-  <section class="page" id="pg-riwayat">
-    <div class="hist-nav">
-      <button class="btn ghost hist-arrow" id="histPrev" aria-label="Hari sebelumnya">&lsaquo;</button>
-      <label class="hist-date" for="histDate"><span class="hist-day" id="histLabel"></span><span class="hist-sub" data-ic="calendar">Ganti tanggal</span>
-        <input type="date" id="histDate" aria-label="Pilih tanggal"></label>
-      <button class="btn ghost hist-arrow" id="histNext" aria-label="Hari berikutnya">&rsaquo;</button>
-    </div>
-    <div class="chips" style="margin:0 0 12px">
-      <button class="chip" id="histToday">Hari ini</button>
-      <button class="chip" id="histYesterday">Kemarin</button>
-    </div>
-    <div id="histSplit" style="margin-bottom:12px"></div>
-    <div class="search" data-ic="search" style="margin-bottom:10px"><input class="in" id="histQ" type="search" placeholder="Cari produk, no. transaksi, HP" aria-label="Cari transaksi"></div>
-    <div class="seg seg4" id="histFilter" style="margin-bottom:12px">
-      <button data-hf="semua" class="active">Semua</button>
-      <button data-hf="tunai">Tunai</button>
-      <button data-hf="qris">QRIS</button>
-      <button data-hf="batal">Batal</button>
-    </div>
-    <div class="card"><div class="list" id="histList"></div></div>
+  <!-- ========== ANALISIS (pengganti menu Riwayat; riwayat transaksi pindah ke Keuangan) ========== -->
+  <section class="page" id="pg-analisis">
+    <div style="margin:0 2px 12px"><h2 style="margin:0">Analisis toko</h2>
+      <p class="muted" id="anUpdated" style="margin:2px 0 0;font-size:14px"></p></div>
+    <div id="anBody"><div class="empty">Memuat...</div></div>
   </section>
 
   <!-- ========== PRODUK ========== -->
@@ -484,7 +496,7 @@
   <div class="nav-brand"><img src="../assets/icons/admin-192.png" alt="" width="32" height="32"><span><b>Admin toko</b><small data-brand>IniKasir</small></span></div>
   <button data-page="laporan" data-ic="chart">Laporan</button>
   <button data-page="keuangan" data-ic="wallet">Keuangan</button>
-  <button data-page="riwayat" data-ic="receipt">Riwayat</button>
+  <button data-page="analisis" data-ic="bulb">Analisis</button>
   <button data-page="produk" data-ic="box">Produk</button>
   <!-- Fitur karyawan/shift/absensi ditunda atas permintaan owner. Aktifkan lagi dengan menghapus "hidden"
        setelah supabase/migrations/002_karyawan_shift.sql dijalankan. -->
@@ -718,9 +730,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=59"></script>
+<script src="../config.js?v=60"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=59"></script>
+<script src="../assets/common.js?v=60"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -771,12 +783,13 @@ async function refreshToday() {
   } catch (e) { /* biarkan angka lama */ }
 }
 function go(page) {
+  if (page === "riwayat") { page = "keuangan"; finTab = "riwayat"; }   // menu lama
   currentPage = page;
   $$("section.page[id^=pg-]").forEach((s) => s.classList.toggle("active", s.id === "pg-" + page));
   $$("nav.bottom button").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
-  if (page === "riwayat") renderHistory();
   if (page === "laporan") renderReport();
-  if (page === "keuangan") renderFinance();
+  if (page === "keuangan") { setFinTab(finTab); renderFinance(); }
+  if (page === "analisis") renderAnalysis();
   if (page === "produk") loadProducts();
   if (page === "setelan") renderSettings();
   if (page === "karyawan") renderKaryawan();
@@ -1048,9 +1061,9 @@ async function liveRefresh() {
   liveDirty = false; liveRunning = true; quiet = true;
   const y = window.scrollY;
   try {
-    if (currentPage === "riwayat") await renderHistory();
-    else if (currentPage === "laporan") await renderReport();
-    else if (currentPage === "keuangan") await renderFinance();
+    if (currentPage === "laporan") await renderReport();
+    else if (currentPage === "keuangan") { await renderFinance(); if (finTab === "riwayat") await renderHistory(); }
+    else if (currentPage === "analisis") await renderAnalysis();
     else if (currentPage === "produk") await loadProducts();
   } catch (e) { /* biarkan tampilan lama */ }
   finally { quiet = false; liveRunning = false; window.scrollTo(0, y); }
@@ -1361,6 +1374,174 @@ function exportCsv() {
   download(`laporan_${$("#repFrom").value}_${$("#repTo").value}.csv`, "﻿sep=;\n" + lines.join("\n"), "text/csv;charset=utf-8");
 }
 
+/* ================= Analisis (dihitung dari data toko, tanpa AI) ================= */
+const pct = (x) => (x >= 0 ? "+" : "−") + Math.abs(Math.round(x * 100)) + "%";
+const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+let anTimer = null;
+async function renderAnalysis() {
+  const box = $("#anBody");
+  if (!quiet) box.innerHTML = `<div class="empty">Menghitung analisis...</div>`;
+  const now = new Date(), today = dayKey(now);
+  const from = new Date(now); from.setDate(from.getDate() - 35);
+  let tx, cf, pr, pc, mt, mv, adv;
+  try {
+    [tx, cf, pr, pc, mt, mv, adv] = await Promise.all([
+      fetchTx(dayKey(from), today), fetchCashflow(dayKey(from), today),
+      sb.from("products").select("id,name,price,active,track_stock,stock").eq("store_id", shop.id),
+      sb.from("product_costs").select("product_id,cost").eq("store_id", shop.id),
+      sb.from("materials").select("*").eq("store_id", shop.id),
+      sb.from("material_moves").select("material_id,qty,cost,created_at").eq("store_id", shop.id).not("cost", "is", null).order("created_at", { ascending: false }).limit(300),
+      sb.from("advances").select("employee,kind,amount").eq("store_id", shop.id),
+    ]);
+  } catch (e) { return (box.innerHTML = `<div class="empty">${esc(errMsg(e))}</div>`); }
+  tx = tx.filter((t) => !t.voided);
+  const prods = pr.error ? [] : pr.data, cost = Object.fromEntries((pc.error ? [] : pc.data).map((r) => [r.product_id, r.cost]));
+  const mats = mt.error ? [] : mt.data.map((m) => ({ ...m, stock: +m.stock, min_stock: +m.min_stock }));
+  const biayaOf = (rows) => rows.filter((c) => c.type === "keluar" && !c.cat.startsWith("Prive") && !c.advance_id).reduce((x, c) => x + c.amount, 0);
+  const sumT = (rows) => rows.reduce((x, t) => x + t.total, 0);
+  const mins = (d) => d.getHours() * 60 + d.getMinutes(), nowMin = mins(now);
+
+  // ---- hari ini ----
+  const tT = tx.filter((t) => dayKey(t.time) === today), cT = cf.filter((c) => String(c.date).slice(0, 10) === today);
+  const omzet = sumT(tT), h = hppOf(tT), biaya = biayaOf(cT), laba = omzet - h.hpp - biaya;
+
+  // ---- hari-hari sebelumnya (28 hari) ----
+  const past = [];
+  for (let i = 1; i <= 28; i++) {
+    const d = new Date(now); d.setDate(d.getDate() - i); const k = dayKey(d);
+    const dt = tx.filter((t) => dayKey(t.time) === k), dc = cf.filter((c) => String(c.date).slice(0, 10) === k);
+    past.push({ k, dow: d.getDay(), n: dt.length, omzet: sumT(dt), upto: sumT(dt.filter((t) => mins(new Date(t.time)) <= nowMin)), biaya: biayaOf(dc), hpp: hppOf(dt).hpp, tx: dt });
+  }
+  const open = past.filter((d) => d.n > 0);   // hari yang ada jualan
+  const avg = (arr, f) => (arr.length ? arr.reduce((x, d) => x + f(d), 0) / arr.length : 0);
+  const last7 = open.filter((d) => past.indexOf(d) < 7);
+  const avgUpto = avg(last7.length ? last7 : open, (d) => d.upto);
+  const avgBiaya = avg(last7.length ? last7 : open, (d) => d.biaya);
+  const laba7 = past.slice(0, 6).reduce((x, d) => x + d.omzet - d.hpp - d.biaya, 0) + laba;   // 7 hari termasuk hari ini
+
+  const why = [], todo = [];
+  const add = (lvl, title, text, fix) => { why.push({ lvl, title, text }); if (fix) todo.push({ lvl, fix }); };
+
+  // 1. penjualan dibanding biasanya (sampai jam yang sama)
+  if (open.length >= 2 && avgUpto > 0) {
+    const ch = (omzet - avgUpto) / avgUpto;
+    if (ch <= -0.25) add("bad", `Penjualan turun ${pct(ch)} dari biasanya`, `Sampai jam ${fmtTime(now)} biasanya terjual ${rp(avgUpto)}, hari ini ${rp(omzet)}.`,
+      "Cek apa yang beda hari ini: buka lebih siang, lokasi sepi, cuaca, atau produk andalan habis. Pastikan produk terlaris siap sejak buka.");
+    else if (ch >= 0.15) add("good", `Penjualan naik ${pct(ch)} dari biasanya`, `Sampai jam ${fmtTime(now)} biasanya ${rp(avgUpto)}, hari ini ${rp(omzet)}.`,
+      "Catat apa yang berbeda hari ini (lokasi, jam buka, menu) supaya bisa diulang.");
+    else add("info", "Penjualan normal", `Sampai jam ${fmtTime(now)} terjual ${rp(omzet)}, mirip rata-rata ${rp(avgUpto)}.`);
+  } else if (!tT.length) add("info", "Belum ada penjualan hari ini", "Analisis penjualan muncul setelah ada transaksi.");
+
+  // 2. pengeluaran besar / belanja borongan
+  if (biaya > 0) {
+    const cats = {};
+    cT.filter((c) => c.type === "keluar" && !c.cat.startsWith("Prive") && !c.advance_id).forEach((c) => (cats[c.cat] = (cats[c.cat] || 0) + c.amount));
+    const top = Object.entries(cats).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([n, v]) => `${n} ${rp(v)} (${Math.round((v / biaya) * 100)}%)`).join(", ");
+    if (avgBiaya > 0 && biaya > avgBiaya * 1.6) add(laba < 0 ? "bad" : "warn", "Pengeluaran hari ini jauh di atas biasanya", `Keluar ${rp(biaya)}, biasanya ${rp(avgBiaya)} per hari. Terbesar: ${top}.`,
+      "Kalau ini belanja stok untuk beberapa hari, rugi hari ini wajar karena biayanya dihitung di hari belanja. Nilai untung dari periode 7 hari, jangan per hari. Kalau bukan, cek apakah ada belanja yang bisa dikurangi atau dibeli lebih murah.");
+    else if (laba < 0) add("bad", "Pengeluaran lebih besar dari penjualan", `Keluar ${rp(biaya)}${h.hpp ? ` + modal barang ${rp(h.hpp)}` : ""}, penjualan ${rp(omzet)}. Terbesar: ${top}.`,
+      "Tahan belanja yang tidak mendesak sampai penjualan menutupnya. Belanja bahan secukupnya untuk 1 sampai 2 hari.");
+  }
+
+  // 3. biaya terhitung dua kali
+  const bahanBaku = cT.some((c) => c.type === "keluar" && /bahan/i.test(c.cat));
+  const soldWithCost = [...new Set(tT.flatMap((t) => t.items.filter((i) => cost[i.product_id]).map((i) => i.name)))];
+  if (bahanBaku && h.hpp > 0 && soldWithCost.length)
+    add("warn", "Biaya bahan mungkin terhitung dua kali", `${soldWithCost.slice(0, 3).join(", ")} punya harga modal, dan hari ini juga ada belanja bahan baku.`,
+      "Untuk produk buatan sendiri, kosongkan harga modal di menu Produk. Biayanya sudah masuk dari belanja bahan, jadi untung dihitung lebih tepat.");
+
+  // 4. harga jual di bawah / terlalu dekat modal
+  const loss = prods.filter((p) => p.active && cost[p.id] && cost[p.id] >= p.price);
+  const thin = prods.filter((p) => p.active && cost[p.id] && cost[p.id] < p.price && (p.price - cost[p.id]) / p.price < 0.2);
+  if (loss.length) add("bad", loss.some((p) => cost[p.id] > p.price) ? "Ada produk dijual rugi" : "Ada produk tanpa untung", loss.map((p) => `${p.name}: jual ${rp(p.price)}, modal ${rp(cost[p.id])}`).join("; ") + ".",
+    `Naikkan harga ${loss.map((p) => p.name).join(", ")} di atas modalnya, atau cek lagi harga modalnya.`);
+  if (thin.length) add("warn", "Untung per produk tipis", thin.slice(0, 4).map((p) => `${p.name} untung ${rp(p.price - cost[p.id])} (${Math.round(((p.price - cost[p.id]) / p.price) * 100)}%)`).join(", ") + ".",
+    "Pertimbangkan naik harga sedikit (misalnya Rp500 sampai Rp1.000) atau jual dalam paket supaya untung per transaksi lebih besar.");
+
+  // 5. harga bahan naik
+  const byMat = {};
+  (mv.error ? [] : mv.data).forEach((r) => { if (+r.qty > 0) (byMat[r.material_id] ||= []).push(r.cost / +r.qty); });
+  const up = mats.map((m) => ({ m, p: byMat[m.id] || [] })).filter((x) => x.p.length >= 2 && x.p[0] > x.p[1] * 1.1);
+  if (up.length) add("warn", "Harga bahan naik", up.map((x) => `${x.m.name} ${rp(Math.round(x.p[1]))} jadi ${rp(Math.round(x.p[0]))}/${x.m.unit} (${pct(x.p[0] / x.p[1] - 1)})`).join("; ") + ".",
+    "Bandingkan harga di pemasok lain atau beli lebih banyak saat harga turun. Kalau kenaikannya tetap, sesuaikan harga jual produk yang memakainya.");
+
+  // 6. bahan menipis
+  const low = mats.filter((m) => m.active && (m.stock <= 0 || (m.min_stock > 0 && m.stock <= m.min_stock)));
+  if (low.length) add("warn", "Bahan perlu dibeli", low.map((m) => `${m.name} sisa ${fmtQty(m.stock)} ${m.unit}`).join(", ") + ".",
+    `Beli ${low.map((m) => m.name).join(", ")} sebelum buka besok supaya tidak kehabisan saat ramai.`);
+
+  // 7. produk laris & tidak laku (14 hari)
+  const qty = {};
+  tx.filter((t) => (now - new Date(t.time)) / 864e5 <= 14).forEach((t) => t.items.forEach((i) => (qty[i.name] = (qty[i.name] || 0) + i.qty)));
+  const best = Object.entries(qty).sort((x, y) => y[1] - x[1]).slice(0, 3);
+  const dead = prods.filter((p) => p.active && !qty[p.name]);
+  if (best.length) add("good", "Produk paling laku (14 hari)", best.map(([n, q]) => `${n} ${q} terjual`).join(", ") + ".",
+    `Jangan sampai ${best[0][0]} habis: siapkan lebih banyak sejak buka.`);
+  if (dead.length && open.length >= 5) add("info", "Produk tidak laku 14 hari", dead.slice(0, 5).map((p) => p.name).join(", ") + ".",
+    "Coba jadikan paket dengan produk laris, beri harga promo, atau sembunyikan dari kasir supaya menu lebih ringkas.");
+
+  // 8. jam ramai & hari ramai (28 hari)
+  const hours = Array(24).fill(0);
+  open.forEach((d) => d.tx.forEach((t) => hours[new Date(t.time).getHours()]++));
+  const peak = hours.map((n, hh) => [hh, n]).filter((x) => x[1]).sort((x, y) => y[1] - x[1]).slice(0, 2);
+  if (peak.length && open.length >= 3) add("info", "Jam paling ramai", peak.map(([hh]) => `${String(hh).padStart(2, "0")}.00 sampai ${String(hh).padStart(2, "0")}.59`).join(" dan ") + ".",
+    `Siapkan dagangan dan uang kembalian sebelum jam ${String(peak[0][0]).padStart(2, "0")}.00, dan pastikan penjaga ada di tempat.`);
+  const dowAvg = [0, 1, 2, 3, 4, 5, 6].map((w) => ({ w, v: avg(open.filter((d) => d.dow === w), (d) => d.omzet), n: open.filter((d) => d.dow === w).length }));
+  const bestDow = dowAvg.filter((x) => x.n).sort((x, y) => y.v - x.v)[0];
+  if (bestDow && open.length >= 7) add("info", `Hari paling ramai: ${HARI[bestDow.w]}`, `Rata-rata ${rp(bestDow.v)} per ${HARI[bestDow.w]}.`,
+    `Tambah stok dan bahan menjelang hari ${HARI[bestDow.w]}.`);
+
+  // 9. kasbon
+  const owed = {};
+  (adv.error ? [] : adv.data).forEach((a) => (owed[a.employee] = (owed[a.employee] || 0) + (a.kind === "kasbon" ? a.amount : -a.amount)));
+  const owedTot = Object.values(owed).filter((v) => v > 0).reduce((x, v) => x + v, 0);
+  if (owedTot > 0) add("info", "Kasbon belum lunas", `Total ${rp(owedTot)}.`, "Tagih kasbon lewat potong gaji secara rutin supaya uang toko tidak tertahan.");
+
+  // ---- perkiraan besok ----
+  const tm = new Date(now); tm.setDate(tm.getDate() + 1);
+  const sameDow = open.filter((d) => d.dow === tm.getDay());
+  const base = sameDow.length ? sameDow : open;
+  const estOmzet = avg(base, (d) => d.omzet);
+  const estQty = {};
+  base.forEach((d) => d.tx.forEach((t) => t.items.forEach((i) => (estQty[i.name] = (estQty[i.name] || 0) + i.qty / base.length))));
+  const prep = Object.entries(estQty).sort((x, y) => y[1] - x[1]).slice(0, 4);
+
+  // ---- tampilan ----
+  const order = { bad: 0, warn: 1, good: 2, info: 3 };
+  why.sort((x, y) => order[x.lvl] - order[y.lvl]); todo.sort((x, y) => order[x.lvl] - order[y.lvl]);
+  const ICON = { bad: "!", warn: "!", good: "✓", info: "i" };
+  $("#anUpdated").textContent = `Diperbarui ${fmtTime(now)} · ikut berubah setiap ada transaksi atau belanja baru`;
+  box.innerHTML = `
+    <div class="card an-status ${laba < 0 ? "bad" : "ok"}" style="margin-bottom:12px">
+      <div class="k">${laba < 0 ? "Rugi" : "Untung"} hari ini sampai ${fmtTime(now)}</div>
+      <div class="v num">${rp(Math.abs(laba))}</div>
+      <table class="ledger" style="margin-top:8px">
+        <tr><td>Penjualan</td><td>${rp(omzet)}</td></tr>
+        ${h.hpp ? `<tr><td>Modal barang terjual</td><td>− ${rp(h.hpp)}</td></tr>` : ""}
+        <tr><td>Pengeluaran usaha</td><td>− ${rp(biaya)}</td></tr>
+        <tr class="sum"><td>Untung 7 hari terakhir</td><td class="${laba7 < 0 ? "amt-out" : ""}">${laba7 < 0 ? "−" : ""}${rp(Math.abs(laba7))}</td></tr>
+      </table>
+    </div>
+    <div class="card" style="margin-bottom:12px">
+      <h3 style="margin-bottom:8px">${laba < 0 ? "Ruginya dari mana" : "Yang perlu diperhatikan"}</h3>
+      ${why.length ? why.map((w) => `<div class="an-item ${w.lvl}"><span class="an-ic">${ICON[w.lvl]}</span><div><b>${esc(w.title)}</b><div class="muted">${esc(w.text)}</div></div></div>`).join("") : `<div class="empty">Belum cukup data. Analisis makin lengkap setelah beberapa hari jualan.</div>`}
+    </div>
+    <div class="card" style="margin-bottom:12px">
+      <h3 style="margin-bottom:8px">Saran supaya lebih untung</h3>
+      ${todo.length ? `<ol class="an-todo">${todo.map((t) => `<li class="${t.lvl}">${esc(t.fix)}</li>`).join("")}</ol>` : `<div class="empty">Belum ada saran. Teruskan seperti sekarang.</div>`}
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:4px">Perkiraan besok (${HARI[tm.getDay()]})</h3>
+      <p class="muted chart-sub">Dari rata-rata ${sameDow.length ? `${sameDow.length} hari ${HARI[tm.getDay()]} terakhir` : `${base.length} hari jualan terakhir`}.</p>
+      ${base.length ? `<table class="ledger"><tr class="sum"><td>Perkiraan penjualan</td><td>${rp(Math.round(estOmzet / 1000) * 1000)}</td></tr>
+        ${prep.map(([n, q]) => `<tr><td>Siapkan ${esc(n)}</td><td class="num">± ${Math.ceil(q)}</td></tr>`).join("")}</table>`
+        : `<div class="empty">Belum ada data jualan untuk perkiraan.</div>`}
+    </div>
+    <p class="muted" style="font-size:12px;margin:10px 2px 0">Analisis dihitung otomatis dari penjualan, belanja, harga modal, dan stok bahan toko ini. Makin rajin semua dicatat, makin tepat sarannya.</p>`;
+  clearTimeout(anTimer);
+  anTimer = setTimeout(() => { if (currentPage === "analisis" && !document.hidden) { quiet = true; renderAnalysis().finally(() => (quiet = false)); } }, 60000);
+}
+
 /* ================= Keuangan ================= */
 const EXP_CATS = ["Bahan baku", "Kemasan / plastik", "Gas / bahan bakar", "Gaji karyawan", "Sewa tempat", "Transport", "Listrik / air", "Prive (ambil pribadi)", "Lainnya"];
 const INC_CATS = ["Modal awal / tambahan", "Pinjaman", "Pendapatan lain", "Lainnya"];
@@ -1431,6 +1612,15 @@ async function forceCloseCash(id) {
   toast("Kasir ditutup"); renderFinance();
 }
 
+// Keuangan: tab "Keuangan hari ini" dan "Riwayat transaksi"
+let finTab = "hari";
+function setFinTab(t) {
+  finTab = t;
+  $$("#finTabs button").forEach((b) => { b.classList.toggle("active", b.dataset.ftab === t); b.setAttribute("aria-selected", b.dataset.ftab === t); });
+  $$("#pg-keuangan [data-fpart]").forEach((el) => (el.hidden = el.dataset.fpart !== t));
+  if (t === "riwayat") renderHistory();
+}
+$("#finTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-ftab]"); if (b) setFinTab(b.dataset.ftab); });
 async function renderFinance() {
   const a = dayKey(new Date()), b = a;   // Keuangan hanya hari ini; periode lain ada di Laporan
   $("#finToday").textContent = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -2891,7 +3081,8 @@ function checkNewDay() {
   setRange("today"); setFinRange("today");
   if (!shop) return;
   refreshToday();
-  if (currentPage === "riwayat") renderHistory();
+  if (currentPage === "keuangan" && finTab === "riwayat") renderHistory();
+  if (currentPage === "analisis") renderAnalysis();
   toast("Hari baru: laporan & keuangan mulai dari hari ini");
 }
 setInterval(checkNewDay, 60000);
