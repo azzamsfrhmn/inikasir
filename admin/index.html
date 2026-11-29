@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=53">
+<link rel="stylesheet" href="../assets/app.css?v=54">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -345,6 +345,14 @@
         </div>
       </div>
 
+      <div class="seg seg4" id="akunTabs" role="tablist" aria-label="Bagian akun" style="margin:0">
+        <button data-akun="kasir" class="active">Kasir</button>
+        <button data-akun="toko">Toko</button>
+        <button data-akun="struk" id="akunTabStruk" hidden>Struk</button>
+        <button data-akun="lain">Lainnya</button>
+      </div>
+
+      <div class="stack" data-acc="kasir">
       <div class="card stack" id="onboarding"></div>
 
       <div class="card stack">
@@ -372,7 +380,9 @@
         </div>
       </div>
 
-      <div class="card stack">
+      </div>
+
+      <div class="card stack" data-acc="toko" hidden>
         <h3>Info toko</h3>
         <div><label class="f" for="setName">Nama toko</label><input class="in" id="setName" maxlength="60"></div>
         <div><label class="f" for="setAddr">Alamat atau keterangan (muncul di struk)</label><input class="in" id="setAddr" maxlength="120"></div>
@@ -380,6 +390,7 @@
         <button class="btn primary" id="btnSaveInfo">Simpan</button>
       </div>
 
+      <div data-acc="struk" hidden>
       <div class="card stack" id="rcCard" hidden>
         <h3>Struk</h3>
         <p class="muted" style="margin:0;font-size:14px">Atur isi struk yang dibagikan atau dicetak dari HP kasir. Perubahan sampai ke HP kasir dalam 1 menit.</p>
@@ -412,6 +423,9 @@
         </div>
       </div>
 
+      </div>
+
+      <div class="stack" data-acc="lain" hidden>
       <div class="card stack">
         <h3>Pasang aplikasi</h3>
         <p class="muted" style="margin:0;font-size:14px">Cukup satu aplikasi <b>IniKasir</b> di layar utama. Saat dibuka, pilih masuk sebagai <b>Kasir</b> (HP penjaga) atau <b>Pemilik / Admin</b>.</p>
@@ -423,6 +437,7 @@
         <h3>Hapus data</h3>
         <p class="muted" style="margin:0;font-size:14px">Untuk membersihkan hasil coba-coba. Pilih <b>hari ini</b>, <b>bulan ini</b>, atau <b>tahun ini</b>: semua penjualan, catatan uang masuk/keluar, buka/tutup kasir, dan pergerakan stok di periode itu dihapus, lalu stok kembali seperti awal periode. Data sebelum periode itu tidak tersentuh.</p>
         <div class="row wrap"><button class="btn danger" id="btnReset" data-ic="x">Hapus data...</button></div>
+      </div>
       </div>
 
     </div>
@@ -669,9 +684,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=53"></script>
+<script src="../config.js?v=54"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=53"></script>
+<script src="../assets/common.js?v=54"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -2300,6 +2315,17 @@ async function openStockLog() {
 
 /* ================= Setelan ================= */
 let hasPin = false, devices = [];
+// Halaman Akun dibagi beberapa tab supaya tidak panjang ke bawah
+let akunTab = "kasir";
+try { akunTab = localStorage.getItem("inikasir-akun-tab") || "kasir"; } catch (e) { /* abaikan */ }
+function setAkunTab(t) {
+  if (t === "struk" && $("#akunTabStruk").hidden) t = "kasir";
+  akunTab = t;
+  try { localStorage.setItem("inikasir-akun-tab", t); } catch (e) { /* abaikan */ }
+  $$("#akunTabs button").forEach((b) => { b.classList.toggle("active", b.dataset.akun === t); b.setAttribute("aria-selected", b.dataset.akun === t); });
+  $$("#pg-setelan [data-acc]").forEach((el) => (el.hidden = el.dataset.acc !== t));
+}
+$("#akunTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-akun]"); if (b) { setAkunTab(b.dataset.akun); window.scrollTo(0, 0); } });
 async function renderSettings() {
   $("#setName").value = shop.name; $("#setAddr").value = shop.address; $("#setPhone").value = shop.phone;
   $("#joinCode").textContent = shop.join_code;
@@ -2535,6 +2561,9 @@ function renderReceiptPreview() {
 function renderReceiptSettings() {
   // kolom receipt baru ada setelah migrasi 004
   $("#rcCard").hidden = !("receipt" in shop);
+  $("#akunTabStruk").hidden = $("#rcCard").hidden;
+  $("#akunTabs").classList.toggle("seg4", !$("#akunTabStruk").hidden); $("#akunTabs").classList.toggle("seg3", $("#akunTabStruk").hidden);
+  setAkunTab(akunTab);
   if (!("receipt" in shop)) return;
   const o = receiptOpts(shop);
   $("#rcHeader").value = o.header; $("#rcFooter").value = (shop.receipt.footer_text || "");

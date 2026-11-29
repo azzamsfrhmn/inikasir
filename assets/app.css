@@ -686,3 +686,4 @@ header.top .hdr-stat{margin-left:auto}
 .store-closed{background:var(--leaf-soft);color:var(--leaf-ink)}
 .store-closed span{display:flex;align-items:center;gap:6px}
 .store-close .btn,.store-closed .btn{flex:none}
+.seg.seg4{grid-template-columns:repeat(4,1fr)}
