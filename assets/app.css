@@ -645,3 +645,8 @@ header.top .hdr-stat{margin-left:auto}
 @media (min-width:640px){.bal{grid-template-columns:1fr 1fr 1fr}.bal .tot{grid-column:auto}}
 .danger-text{color:var(--bad)}
 #prodTabs .kdot,#stokTabs .kdot{display:inline-block;margin-left:4px}
+/* Uang di laci & rekening hari ini di HP kasir */
+.kas-strip{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.kas-strip div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kas-strip span{font-size:12px;opacity:.8}
+.kas-strip b{font-size:17px;font-weight:800;color:var(--leaf-ink)}

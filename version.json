@@ -1,8 +1,7 @@
 {
-  "version": "1.23",
+  "version": "1.24",
   "date": "2026-11-30",
   "notes": [
-    "HP kasir menunggu sampai pemilik mengisi uang awal hari ini, lalu terbuka sendiri",
-    "Angka uang awal dan saldo rekening hanya bisa dilihat pemilik"
+    "HP kasir menampilkan uang di laci dan di rekening hari ini di atas halaman jualan"
   ]
 }

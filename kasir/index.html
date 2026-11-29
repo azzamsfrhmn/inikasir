@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=40">
+<link rel="stylesheet" href="../assets/app.css?v=41">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -295,9 +295,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=40"></script>
+<script src="../config.js?v=41"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=40"></script>
+<script src="../assets/common.js?v=41"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -331,6 +331,7 @@ function show(view) {
     if (v === "loading") el.style.display = v === view ? "" : "none";
   });
   $("#kTabs").hidden = !["sell", "belanja", "stok"].includes(view) || !inputOn();
+  $("#shiftBar").hidden = !["sell", "belanja", "stok", "pick"].includes(view);
   $$("#kTabs button").forEach((b) => { b.classList.toggle("active", b.dataset.ktab === view); b.setAttribute("aria-current", b.dataset.ktab === view ? "page" : "false"); });
   $("#cartBar").classList.toggle("hide", view !== "sell" || !cart.length);
 }
@@ -360,7 +361,7 @@ $("#waitCheck").addEventListener("click", async () => {
   const b = $("#waitCheck"); b.disabled = true; b.textContent = "Mengecek...";
   try { await checkOpen(); } finally { b.disabled = false; b.textContent = "Cek lagi"; }
 });
-setInterval(() => { if (storeId && !document.hidden) checkOpen(); }, 20000);
+setInterval(() => { if (storeId && !document.hidden) { checkOpen(); loadTodayCash(); } }, 20000);
 
 // Toko yang punya karyawan aktif wajib buka shift dulu sebelum jualan
 function gate() {
@@ -379,7 +380,31 @@ function renderShiftBar() {
   } else if (KAS_DI_HP && cashOn && cashSession && !employees.length) {
     $("#shiftBar").innerHTML = `<span>Kasir buka sejak <b>${fmtTime(cashSession.opened_at)}</b></span>
       <button class="btn ghost small" id="btnCloseCash" style="border-color:var(--leaf);color:var(--leaf)">Tutup kasir</button>`;
+  } else if (todayCash && todayCash.day === dayKey(new Date())) {
+    const p = pendingCash();
+    $("#shiftBar").innerHTML = `<div class="kas-strip">
+      <div><span>Uang di laci</span><b class="num">${rp(todayCash.cash + p.cash)}</b></div>
+      <div><span>Di rekening</span><b class="num">${rp(todayCash.bank + p.bank)}</b></div></div>`;
   } else $("#shiftBar").innerHTML = "";
+}
+// Uang di laci & rekening hari ini (migrasi 015). Angka server + catatan yang belum terkirim.
+let todayCash = local.get("inikasir-kasir-kas", null);
+function pendingCash() {
+  const k = dayKey(new Date()), r = { cash: 0, bank: 0 };
+  queue.forEach((t) => {
+    if (!t.time || dayKey(new Date(t.time)) !== k) return;
+    if (!t.op && t.total) r[t.method === "qris" ? "bank" : "cash"] += t.total;
+    else if (t.op === "expense") r[t.via === "bank" ? "bank" : "cash"] -= t.amount;
+  });
+  return r;
+}
+async function loadTodayCash() {
+  if (!sb || !storeId) return;
+  const { data, error } = await sb.rpc("today_cash", { p_store: storeId });
+  if (error) { if (!isNetworkError(error)) todayCash = null; }   // 015 belum dipasang
+  else todayCash = { day: String(data.day).slice(0, 10), cash: data.cash, bank: data.bank };
+  local.set("inikasir-kasir-kas", todayCash);
+  renderShiftBar();
 }
 function renderHeader() {
   $("#hdrName").textContent = shop ? shop.name : "Kasir";
@@ -510,6 +535,7 @@ async function refreshData(force) {
     renderHeader(); renderCats(); renderCart();
     await checkOpen();
     gate();
+    loadTodayCash();
     if (kTab === "stok") renderStock();
     startLiveProducts();
   } catch (e) {
@@ -566,7 +592,7 @@ async function flushQueue() {
   } catch (e) {
     queueError = isNetworkError(e) ? "" : errMsg(e);
   } finally {
-    flushing = false; updateBanner();
+    flushing = false; updateBanner(); renderShiftBar(); loadTodayCash();
   }
 }
 
@@ -675,7 +701,7 @@ function submitExpense(e) {
   if (!cat) { $("#exErr").textContent = "Pilih atau tulis untuk apa belanjanya."; return $("#exCat").focus(); }
   if (!confirm(`Simpan belanja "${cat}" ${rp(amount)} pakai ${exVia === "tunai" ? "uang laci" : "QRIS kios"}?\nSetelah disimpan tidak bisa diubah.`)) return;
   const ex = { op: "expense", id: uuid(), store_id: storeId, amount, cat, via: exVia, note, time: new Date().toISOString() };
-  queue.push(ex); local.set(K.queue, queue);
+  queue.push(ex); local.set(K.queue, queue); renderShiftBar();
   const week = Date.now() - 7 * 864e5;
   expLog = [{ id: ex.id, amount, cat, via: exVia, note, time: ex.time }, ...expLog].filter((x) => new Date(x.time) > week).slice(0, 200);
   local.set(K.exp, expLog);
@@ -814,7 +840,7 @@ function finishPay() {
   queue.push(tx); local.set(K.queue, queue);
   // kurangi sisa stok di layar sekarang juga (server tetap jadi patokan saat sinkron)
   tx.items.forEach((i) => { const p = products.find((x) => x.id === i.product_id); if (p && p.track_stock) p.stock -= i.qty; });
-  saveCache(); renderStokDot();
+  saveCache(); renderStokDot(); renderShiftBar();
   lastTx = tx;
   cart = []; renderCart();
   closeModal("mPay");
