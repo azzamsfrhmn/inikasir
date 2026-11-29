@@ -1,8 +1,7 @@
 {
-  "version": "1.20",
+  "version": "1.21",
   "date": "2026-11-30",
   "notes": [
-    "Keuangan: kartu Kas hari ini menampilkan uang di laci dan QRIS hari ini",
-    "Uang awal laci diisi pemilik tiap hari di admin, penjaga tidak mengisi apa-apa"
+    "Laporan, Keuangan, dan Riwayat di admin otomatis kembali ke Hari ini setiap ganti hari (data lama tetap tersimpan)"
   ]
 }
