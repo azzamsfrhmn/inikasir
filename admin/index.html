@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=61">
+<link rel="stylesheet" href="../assets/app.css?v=62">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -730,9 +730,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=61"></script>
+<script src="../config.js?v=62"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=61"></script>
+<script src="../assets/common.js?v=62"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -1419,15 +1419,23 @@ async function renderAnalysis() {
   const avgBiaya = avg(last7.length ? last7 : open, (d) => d.biaya);
 
   const why = [], todo = [];
-  const add = (lvl, title, text, fix) => { why.push({ lvl, title, text }); if (fix) todo.push({ lvl, fix }); };
+  const q14 = {};
+  tx.filter((t) => (now - new Date(t.time)) / 864e5 <= 14).forEach((t) => t.items.forEach((i) => (q14[i.name] = (q14[i.name] || 0) + i.qty)));
+  const ranked = Object.entries(q14).sort((x, y) => y[1] - x[1]).map(([n]) => prods.find((pp) => pp.name === n)).filter((pp) => pp && pp.active);
+  const star = ranked[0], second = ranked[1];
+  const starName = star ? star.name : (prods.find((pp) => pp.active) || { name: "produk andalan" }).name;
+  const paket = prods.find((pp) => pp.active && /paket|hemat|combo/i.test(pp.name));
+  const list = (arr) => (arr.length <= 2 ? arr.join(" dan ") : arr.slice(0, -1).join(", ") + ", dan " + arr[arr.length - 1]);
+  // score = perkiraan dampak ke uang (makin besar makin ampuh); grp = jenis saran supaya tidak menumpuk
+  const add = (lvl, title, text, fix, score, grp) => { why.push({ lvl, title, text }); if (fix) todo.push({ lvl, fix, score: score || { bad: 60, warn: 45, good: 30, info: 20 }[lvl], grp: grp || title }); };
 
   // 1. penjualan dibanding biasanya (sampai jam yang sama)
   if (open.length >= 2 && avgUpto > 0) {
     const ch = (omzet - avgUpto) / avgUpto;
     if (ch <= -0.25) add("bad", `Penjualan turun ${pct(ch)} dari biasanya`, `Sampai jam ${fmtTime(now)} biasanya terjual ${rp(avgUpto)}, hari ini ${rp(omzet)}.`,
-      "Cek apa yang beda hari ini: buka lebih siang, lokasi sepi, cuaca, atau produk andalan habis. Pastikan produk terlaris siap sejak buka.");
+      `Pastikan ${starName} sudah siap sejak buka.`, 72, "stok");
     else if (ch >= 0.15) add("good", `Penjualan naik ${pct(ch)} dari biasanya`, `Sampai jam ${fmtTime(now)} biasanya ${rp(avgUpto)}, hari ini ${rp(omzet)}.`,
-      "Catat apa yang berbeda hari ini (lokasi, jam buka, menu) supaya bisa diulang.");
+      "Ulangi cara jualan hari ini besok.", 25);
     else add("info", "Penjualan normal", `Sampai jam ${fmtTime(now)} terjual ${rp(omzet)}, mirip rata-rata ${rp(avgUpto)}.`);
   } else if (!tT.length) add("info", "Belum ada penjualan hari ini", "Analisis penjualan muncul setelah ada transaksi.");
 
@@ -1437,9 +1445,9 @@ async function renderAnalysis() {
     cT.filter((c) => c.type === "keluar" && !c.cat.startsWith("Prive") && !c.advance_id).forEach((c) => (cats[c.cat] = (cats[c.cat] || 0) + c.amount));
     const top = Object.entries(cats).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([n, v]) => `${n} ${rp(v)} (${Math.round((v / biaya) * 100)}%)`).join(", ");
     if (avgBiaya > 0 && biaya > avgBiaya * 1.6) add(laba < 0 ? "bad" : "warn", "Pengeluaran hari ini jauh di atas biasanya", `Keluar ${rp(biaya)}, biasanya ${rp(avgBiaya)} per hari. Terbesar: ${top}.`,
-      "Kurangi belanja hari ini: beli bahan secukupnya untuk 1 sampai 2 hari saja, dan bandingkan harga di pemasok lain sebelum belanja besar.");
+      "Belanja bahan secukupnya untuk 1 sampai 2 hari.", 82, "belanja");
     else if (laba < 0) add("bad", "Pengeluaran lebih besar dari penjualan", `Keluar ${rp(biaya)}${h.hpp ? ` + modal barang ${rp(h.hpp)}` : ""}, penjualan ${rp(omzet)}. Terbesar: ${top}.`,
-      "Tahan belanja yang tidak mendesak sampai penjualan menutupnya. Belanja bahan secukupnya untuk 1 sampai 2 hari.");
+      "Tahan belanja yang tidak mendesak.", 78, "belanja");
   }
 
   // 3. biaya terhitung dua kali
@@ -1447,75 +1455,69 @@ async function renderAnalysis() {
   const soldWithCost = [...new Set(tT.flatMap((t) => t.items.filter((i) => cost[i.product_id]).map((i) => i.name)))];
   if (bahanBaku && h.hpp > 0 && soldWithCost.length)
     add("warn", "Biaya bahan mungkin terhitung dua kali", `${soldWithCost.slice(0, 3).join(", ")} punya harga modal, dan hari ini juga ada belanja bahan baku.`,
-      "Untuk produk buatan sendiri, kosongkan harga modal di menu Produk. Biayanya sudah masuk dari belanja bahan, jadi untung dihitung lebih tepat.");
+      `Kosongkan harga modal ${list(soldWithCost.slice(0, 3))}.`, 55);
 
-  // 3b. balik modal hari ini & promosi
-  const q14 = {};
-  tx.filter((t) => (now - new Date(t.time)) / 864e5 <= 14).forEach((t) => t.items.forEach((i) => (q14[i.name] = (q14[i.name] || 0) + i.qty)));
-  const star = Object.entries(q14).sort((x, y) => y[1] - x[1]).map(([n]) => prods.find((pp) => pp.name === n)).filter((pp) => pp && pp.active)[0];
+  // 3b. balik modal hari ini & promosi (pakai nama produk toko ini)
   const salesDown = open.length >= 2 && avgUpto > 0 && (omzet - avgUpto) / avgUpto <= -0.25;
   if (laba < 0) {
     const need = -laba, unit = star ? star.price - (cost[star.id] || 0) : 0;
     add("bad", `Butuh tambahan penjualan ${rp(need)} untuk balik modal hari ini`,
-      star && unit > 0 ? `Setara kira-kira ${Math.ceil(need / unit)} ${star.name} lagi (untung ${rp(unit)} per pcs${cost[star.id] ? "" : ", modal produk belum diisi"}).` : "Dorong penjualan sampai toko tutup.");
+      star && unit > 0 ? `Setara kira-kira ${Math.ceil(need / unit)} ${star.name} lagi.` : "Dorong penjualan sampai toko tutup.");
   }
   if (laba < 0 || salesDown) {
-    const name = star ? star.name : "produk terlaris";
     const sepi = (() => { const hrs = Array(24).fill(0); open.forEach((d) => d.tx.forEach((t) => hrs[new Date(t.time).getHours()]++)); const act = hrs.map((n, hh) => [hh, n]).filter((x) => x[1]); if (act.length < 3) return null; const mx = Math.max(...act.map((x) => x[1])), mn = act.sort((x, y) => x[1] - y[1])[0]; return mn[1] <= mx * 0.5 ? mn[0] : null; })();
     [
-      `Promosi hari ini juga: posting foto ${name} di Status WhatsApp dan grup warga sekitar, sebut lokasi dan jam buka. Promosi gratis ini paling cepat mendatangkan pembeli.`,
-      `Buat paket hemat, misalnya 5 ${name} harga sedikit lebih murah dari beli satuan. Pembeli belanja lebih banyak sekali beli, untung per transaksi naik.`,
-      sepi != null ? `Beri promo di jam sepi (sekitar ${String(sepi).padStart(2, "0")}.00), misalnya beli 10 gratis 1, supaya jam sepi tetap ada penjualan.` : "Beri promo beli 10 gratis 1 untuk pembeli langganan supaya mereka kembali.",
-      "Tawarkan icip gratis ke orang yang lewat. Untuk jajanan, mencoba langsung sering bikin orang jadi beli.",
-    ].forEach((fix) => todo.push({ lvl: "bad", fix }));
+      `Posting foto ${starName} di Status WhatsApp dan grup warga hari ini.`,
+      paket ? `Tawarkan ${paket.name} ke setiap pembeli.` : `Buat paket hemat: 5 ${starName} lebih murah dari harga satuan.`,
+      sepi != null ? `Promo jam sepi (${String(sepi).padStart(2, "0")}.00): beli 10 ${starName} gratis 1.` : `Promo langganan: beli 10 ${starName} gratis 1.`,
+      `Beri icip gratis ${second ? second.name : starName} ke orang yang lewat.`,
+    ].forEach((fix, i) => todo.push({ lvl: "bad", fix, score: [88, 84, 66, 58][i], grp: "promo" }));
   }
 
   // 4. harga jual di bawah / terlalu dekat modal
   const loss = prods.filter((p) => p.active && cost[p.id] && cost[p.id] >= p.price);
   const thin = prods.filter((p) => p.active && cost[p.id] && cost[p.id] < p.price && (p.price - cost[p.id]) / p.price < 0.2);
   if (loss.length) add("bad", loss.some((p) => cost[p.id] > p.price) ? "Ada produk dijual rugi" : "Ada produk tanpa untung", loss.map((p) => `${p.name}: jual ${rp(p.price)}, modal ${rp(cost[p.id])}`).join("; ") + ".",
-    `Naikkan harga ${loss.map((p) => p.name).join(", ")} di atas modalnya, atau cek lagi harga modalnya.`);
+    `Naikkan harga ${list(loss.map((p) => p.name))} di atas modalnya.`, 95, "harga");
   if (thin.length) add("warn", "Untung per produk tipis", thin.slice(0, 4).map((p) => `${p.name} untung ${rp(p.price - cost[p.id])} (${Math.round(((p.price - cost[p.id]) / p.price) * 100)}%)`).join(", ") + ".",
-    "Pertimbangkan naik harga sedikit (misalnya Rp500 sampai Rp1.000) atau jual dalam paket supaya untung per transaksi lebih besar.");
+    `Naikkan harga ${list(thin.slice(0, 3).map((p) => p.name))} Rp500 sampai Rp1.000.`, 76, "harga");
 
   // 5. harga bahan naik
   const byMat = {};
   (mv.error ? [] : mv.data).forEach((r) => { if (+r.qty > 0) (byMat[r.material_id] ||= []).push(r.cost / +r.qty); });
   const up = mats.map((m) => ({ m, p: byMat[m.id] || [] })).filter((x) => x.p.length >= 2 && x.p[0] > x.p[1] * 1.1);
   if (up.length) add("warn", "Harga bahan naik", up.map((x) => `${x.m.name} ${rp(Math.round(x.p[1]))} jadi ${rp(Math.round(x.p[0]))}/${x.m.unit} (${pct(x.p[0] / x.p[1] - 1)})`).join("; ") + ".",
-    "Bandingkan harga di pemasok lain atau beli lebih banyak saat harga turun. Kalau kenaikannya tetap, sesuaikan harga jual produk yang memakainya.");
+    `Cari pemasok ${list(up.map((x) => x.m.name))} yang lebih murah.`, 62, "belanja");
 
   // 6. bahan menipis
   const low = mats.filter((m) => m.active && (m.stock <= 0 || (m.min_stock > 0 && m.stock <= m.min_stock)));
   if (low.length) add("warn", "Bahan perlu dibeli", low.map((m) => `${m.name} sisa ${fmtQty(m.stock)} ${m.unit}`).join(", ") + ".",
-    `Beli ${low.map((m) => m.name).join(", ")} sebelum buka besok supaya tidak kehabisan saat ramai.`);
+    `Beli ${list(low.map((m) => m.name))} sebelum buka besok.`, 70, "stok");
 
   // 7. produk laris & tidak laku (14 hari)
-  const qty = {};
-  tx.filter((t) => (now - new Date(t.time)) / 864e5 <= 14).forEach((t) => t.items.forEach((i) => (qty[i.name] = (qty[i.name] || 0) + i.qty)));
-  const best = Object.entries(qty).sort((x, y) => y[1] - x[1]).slice(0, 3);
-  const dead = prods.filter((p) => p.active && !qty[p.name]);
+  const best = Object.entries(q14).sort((x, y) => y[1] - x[1]).slice(0, 3);
+  const dead = prods.filter((p) => p.active && !q14[p.name]);
   if (best.length) add("good", "Produk paling laku (14 hari)", best.map(([n, q]) => `${n} ${q} terjual`).join(", ") + ".",
-    `Jangan sampai ${best[0][0]} habis: siapkan lebih banyak sejak buka.`);
+    `Stok ${best[0][0]} jangan sampai habis.`, 50, "stok");
   if (dead.length && open.length >= 5) add("info", "Produk tidak laku 14 hari", dead.slice(0, 5).map((p) => p.name).join(", ") + ".",
-    "Coba jadikan paket dengan produk laris, beri harga promo, atau sembunyikan dari kasir supaya menu lebih ringkas.");
+    `Jual ${list(dead.slice(0, 2).map((p) => p.name))} sepaket dengan ${starName}.`, 40, "promo");
 
   // 8. jam ramai & hari ramai (28 hari)
   const hours = Array(24).fill(0);
   open.forEach((d) => d.tx.forEach((t) => hours[new Date(t.time).getHours()]++));
   const peak = hours.map((n, hh) => [hh, n]).filter((x) => x[1]).sort((x, y) => y[1] - x[1]).slice(0, 2);
   if (peak.length && open.length >= 3) add("info", "Jam paling ramai", peak.map(([hh]) => `${String(hh).padStart(2, "0")}.00 sampai ${String(hh).padStart(2, "0")}.59`).join(" dan ") + ".",
-    `Siapkan dagangan dan uang kembalian sebelum jam ${String(peak[0][0]).padStart(2, "0")}.00, dan pastikan penjaga ada di tempat.`);
+    `Siapkan ${starName} dan uang kembalian sebelum jam ${String(peak[0][0]).padStart(2, "0")}.00.`, 45, "stok");
   const dowAvg = [0, 1, 2, 3, 4, 5, 6].map((w) => ({ w, v: avg(open.filter((d) => d.dow === w), (d) => d.omzet), n: open.filter((d) => d.dow === w).length }));
   const bestDow = dowAvg.filter((x) => x.n).sort((x, y) => y.v - x.v)[0];
   if (bestDow && open.length >= 7) add("info", `Hari paling ramai: ${HARI[bestDow.w]}`, `Rata-rata ${rp(bestDow.v)} per ${HARI[bestDow.w]}.`,
-    `Tambah stok dan bahan menjelang hari ${HARI[bestDow.w]}.`);
+    `Tambah stok ${starName} menjelang hari ${HARI[bestDow.w]}.`, 35, "stok");
 
   // 9. kasbon
   const owed = {};
   (adv.error ? [] : adv.data).forEach((a) => (owed[a.employee] = (owed[a.employee] || 0) + (a.kind === "kasbon" ? a.amount : -a.amount)));
   const owedTot = Object.values(owed).filter((v) => v > 0).reduce((x, v) => x + v, 0);
-  if (owedTot > 0) add("info", "Kasbon belum lunas", `Total ${rp(owedTot)}.`, "Tagih kasbon lewat potong gaji secara rutin supaya uang toko tidak tertahan.");
+  if (owedTot > 0) add("info", "Kasbon belum lunas", `Total ${rp(owedTot)}.`, "Tagih kasbon lewat potong gaji.", 20);
 
   // ---- perkiraan besok ----
   const tm = new Date(now); tm.setDate(tm.getDate() + 1);
@@ -1528,7 +1530,9 @@ async function renderAnalysis() {
 
   // ---- tampilan ----
   const order = { bad: 0, warn: 1, good: 2, info: 3 };
-  why.sort((x, y) => order[x.lvl] - order[y.lvl]); todo.sort((x, y) => order[x.lvl] - order[y.lvl]);
+  why.sort((x, y) => order[x.lvl] - order[y.lvl]);
+  const top3 = [], per = {};
+  todo.sort((x, y) => y.score - x.score).forEach((t) => { if (top3.length < 3 && (per[t.grp] || 0) < 2) { top3.push(t); per[t.grp] = (per[t.grp] || 0) + 1; } });
   const ICON = { bad: "!", warn: "!", good: "✓", info: "i" };
   $("#anUpdated").textContent = `Diperbarui ${fmtTime(now)} · ikut berubah setiap ada transaksi atau belanja baru`;
   box.innerHTML = `
@@ -1547,8 +1551,8 @@ async function renderAnalysis() {
       ${why.length ? why.map((w) => `<div class="an-item ${w.lvl}"><span class="an-ic">${ICON[w.lvl]}</span><div><b>${esc(w.title)}</b><div class="muted">${esc(w.text)}</div></div></div>`).join("") : `<div class="empty">Belum cukup data. Analisis makin lengkap setelah beberapa hari jualan.</div>`}
     </div>
     <div class="card" style="margin-bottom:12px">
-      <h3 style="margin-bottom:8px">Saran supaya lebih untung</h3>
-      ${todo.length ? `<ol class="an-todo">${todo.slice(0, 8).map((t) => `<li class="${t.lvl}">${esc(t.fix)}</li>`).join("")}</ol>` : `<div class="empty">Belum ada saran. Teruskan seperti sekarang.</div>`}
+      <h3 style="margin-bottom:8px">3 saran paling ampuh</h3>
+      ${top3.length ? `<ol class="an-todo">${top3.map((t) => `<li class="${t.lvl}">${esc(t.fix)}</li>`).join("")}</ol>` : `<div class="empty">Belum ada saran. Teruskan seperti sekarang.</div>`}
     </div>
     <div class="card">
       <h3 style="margin-bottom:4px">Perkiraan besok (${HARI[tm.getDay()]})</h3>
