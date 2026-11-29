@@ -675,3 +675,6 @@ header.top .hdr-stat{margin-left:auto}
 .modal.ask{z-index:80}
 .btn.danger-solid{background:var(--bad);color:#fff;border:0}
 .btn.danger-solid:active{filter:brightness(.92)}
+/* Pilihan cara bayar: yang dipilih jelas (hijau penuh) */
+.seg.pick button.active{background:var(--leaf);color:#fff;box-shadow:0 1px 3px rgba(18,23,20,.18)}
+.seg.pick button.active .ic{color:#fff}

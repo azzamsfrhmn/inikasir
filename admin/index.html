@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=50">
+<link rel="stylesheet" href="../assets/app.css?v=51">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -616,7 +616,7 @@
   <div class="muted" id="avOwed" style="font-size:14px"></div>
   <div><label class="f" for="avAmt">Nominal (Rp)</label><input class="in num" id="avAmt" inputmode="numeric" style="font-size:18px;font-weight:700"></div>
   <div><div class="f" id="avViaLabel">Diambil dari</div>
-    <div class="seg" id="avVia" style="margin:0">
+    <div class="seg pick" id="avVia" style="margin:0">
       <button type="button" data-avvia="tunai" class="active" data-ic="cash">Tunai</button>
       <button type="button" data-avvia="bank" data-ic="qr">Rekening</button>
       <button type="button" data-avvia="potong" hidden>Potong gaji</button>
@@ -668,9 +668,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=50"></script>
+<script src="../config.js?v=51"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=50"></script>
+<script src="../assets/common.js?v=51"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
