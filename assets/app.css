@@ -666,3 +666,8 @@ header.top .hdr-stat{margin-left:auto}
 .prod-recipe{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.45}
 .prod-recipe span{white-space:nowrap}
 .prod-recipe .bad{color:var(--bad);font-weight:600}
+/* Pemakaian bahan (admin, tab Bahan) */
+.use-tbl{font-size:14px;width:100%}
+.use-tbl th{font-size:12px;font-weight:600;color:var(--muted);padding:6px 8px;text-align:right;white-space:nowrap}
+.use-tbl td{text-align:right;white-space:nowrap}
+.use-tbl th:first-child,.use-tbl td:first-child{text-align:left;padding-left:0;white-space:normal}

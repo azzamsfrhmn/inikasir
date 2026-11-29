@@ -1,7 +1,9 @@
 {
-  "version": "1.29",
+  "version": "1.30",
   "date": "2026-11-30",
   "notes": [
-    "Daftar produk di admin menampilkan bahan yang dipakai tiap produk, bahan habis/menipis ditandai merah"
+    "Stok produk sekarang opsional per produk: matikan Hitung stok untuk jualan seperti otak-otak, tetap bisa dijual",
+    "Tab Bahan: ringkasan pemakaian bahan (masuk, terpakai, sisa) hari ini, 7 hari, bulan ini",
+    "Resep bahan per produk sekarang opsional"
   ]
 }

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=46">
+<link rel="stylesheet" href="../assets/app.css?v=47">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -296,9 +296,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=46"></script>
+<script src="../config.js?v=47"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=46"></script>
+<script src="../assets/common.js?v=47"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -625,7 +625,7 @@ function renderProducts() {
     return `<button class="prod ${inCart ? "on" : ""}${out ? " out" : ""}" data-pid="${p.id}"${out ? ` aria-disabled="true" aria-label="${esc(p.name)}, stok habis"` : ""}>
       ${inCart ? `<span class="badge">${inCart.qty}</span>` : ""}
       <div class="nm">${esc(p.name)}</div>
-      <div class="pr num">${rp(p.price)}${"track_stock" in p ? ` <span class="stk ${stockLeft(p.id) <= 0 ? "out" : stockLeft(p.id) <= 5 ? "low" : ""}">${!p.track_stock || p.stock <= 0 ? "Habis" : "Sisa " + p.stock}</span>` : ""}</div>
+      <div class="pr num">${rp(p.price)}${p.track_stock ? ` <span class="stk ${stockLeft(p.id) <= 0 ? "out" : stockLeft(p.id) <= 5 ? "low" : ""}">${p.stock <= 0 ? "Habis" : "Sisa " + p.stock}</span>` : ""}</div>
     </button>`;
   }).join("") : (q ? `<div class="empty" style="grid-column:1/-1">Tidak ada produk bernama "${esc(q)}".</div>`
     : `<div class="empty" style="grid-column:1/-1">Belum ada produk. Pemilik bisa menambahkannya di halaman admin.</div>`);
@@ -654,13 +654,12 @@ function renderCart() {
    langsung tahu lewat realtime. Toko tanpa fitur stok (migrasi 003 belum dipasang) tidak dibatasi. */
 const stockLeft = (pid) => {
   const p = products.find((x) => x.id === pid);
-  if (!p || !("track_stock" in p)) return Infinity;
-  return p.track_stock ? p.stock : 0;
+  if (!p || !p.track_stock) return Infinity;   // tanpa hitung stok: dijual bebas
+  return p.stock;
 };
 const overStock = () => cart.filter((c) => c.qty > stockLeft(c.pid));
 function stockMsg(name, left) {
   const p = products.find((x) => x.name === name);
-  if (p && "track_stock" in p && !p.track_stock) return `Stok ${name} belum diisi. Tunggu pemilik mengisi stok di admin.`;
   return left <= 0 ? `Stok ${name} habis. Tunggu pemilik menambah stok di admin.` : `Stok ${name} tinggal ${left}.`;
 }
 // stok dari server belum menghitung penjualan di HP ini yang belum terkirim
@@ -729,7 +728,7 @@ function parseQty(v) {
   return isFinite(n) ? Math.round(n * 100) / 100 : NaN;
 }
 const matState = (m) => (m.stock <= 0 ? "out" : m.min_stock > 0 && m.stock <= m.min_stock ? "low" : "");
-const prodState = (p) => (!p.track_stock || p.stock <= 0 ? "out" : p.stock <= 5 ? "low" : "");
+const prodState = (p) => (!p.track_stock ? "" : p.stock <= 0 ? "out" : p.stock <= 5 ? "low" : "");
 function applyPendingMaterials(list) {
   queue.filter((t) => t.op === "material").forEach((t) => { const m = list.find((x) => x.id === t.material_id); if (m) m.stock += t.qty; });
   return list;
@@ -745,7 +744,7 @@ function renderStock() {
   if (!inputOn()) return;
   const rank = { out: 0, low: 1, "": 2 };
   const mats = [...materials].sort((a, b) => rank[matState(a)] - rank[matState(b)] || a.name.localeCompare(b.name));
-  const lowM = mats.filter((m) => matState(m)), tracked = products.filter((p) => "track_stock" in p);
+  const lowM = mats.filter((m) => matState(m)), tracked = products.filter((p) => p.track_stock);
   const lowP = tracked.filter((p) => prodState(p));
   const state = (st) => (st === "out" ? "Habis" : st === "low" ? "Menipis" : "Aman");
   const isB = stokTab === "bahan";
@@ -769,10 +768,10 @@ function renderStock() {
   $("#kProdStock").innerHTML = prods.length ? prods.map((p) => { const st = prodState(p); return `
     <div class="stk">
       <div class="stk-top">
-        <div class="grow"><div style="font-weight:600">${esc(p.name)}</div><div class="stk-state ${st ? "bad" : "ok"}">${!p.track_stock ? "Belum diisi pemilik" : state(st)}</div></div>
-        <div class="stk-n${st ? " low" : ""}">${p.track_stock ? p.stock : 0}<small>pcs</small></div>
+        <div class="grow"><div style="font-weight:600">${esc(p.name)}</div><div class="stk-state ${st ? "bad" : "ok"}">${state(st)}</div></div>
+        <div class="stk-n${st ? " low" : ""}">${p.stock}<small>pcs</small></div>
       </div>
-    </div>`; }).join("") : `<div class="empty">Belum ada produk.</div>`;
+    </div>`; }).join("") : `<div class="empty">Tidak ada produk yang dihitung stoknya. Produk lain dijual bebas.</div>`;
   applyIcons($("#matList"));
   renderStokDot();
 }
