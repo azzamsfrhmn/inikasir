@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=55">
+<link rel="stylesheet" href="../assets/app.css?v=56">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -163,6 +163,16 @@
       <p class="muted chart-sub" id="repHoursSub">Jumlah transaksi per jam</p>
       <div class="chart" id="repHours"></div>
     </div>
+    <div class="card" style="margin-bottom:12px">
+      <h3 style="margin-bottom:8px">Uang keluar untuk apa saja</h3>
+      <div id="repCats"></div>
+    </div>
+    <div class="card" style="margin-bottom:12px">
+      <h3 style="margin-bottom:4px">Catatan keuangan</h3>
+      <p class="muted chart-sub">Uang masuk dan keluar selain penjualan: belanja karyawan, pengeluaran, pemasukan lain, kasbon. Untuk menambah atau menghapus, buka menu Keuangan (hari ini).</p>
+      <div class="list" id="repCf"></div>
+      <div class="row wrap" style="margin-top:12px"><button class="btn ghost" id="btnRepFinCsv" data-ic="download">Unduh CSV keuangan (bisa dibuka di Excel)</button></div>
+    </div>
     <div class="card">
       <h3 style="margin-bottom:8px" id="repDaysTitle">Rekap per hari</h3>
       <div id="repDays" class="tscroll"></div>
@@ -172,7 +182,9 @@
 
   <!-- ========== KEUANGAN ========== -->
   <section class="page" id="pg-keuangan">
-    <div class="period">
+    <div style="margin:0 2px 12px"><h2 style="margin:0">Keuangan hari ini</h2>
+      <p class="muted" id="finToday" style="margin:2px 0 0;font-size:14px"></p></div>
+    <div class="period" hidden>
       <div class="chips" id="finRanges" role="group" aria-label="Pilih periode">
         <button class="chip" data-frange="today">Hari ini</button>
         <button class="chip" data-frange="7">7 hari</button>
@@ -187,17 +199,14 @@
       </div>
     </div>
     <div class="card" id="balCard" style="margin-bottom:12px" hidden></div>
-    <div class="card" id="finStats" style="margin-bottom:12px"></div>
+    <div class="card" id="finStats" style="margin-bottom:12px" hidden></div>
     <div class="card" id="kasCard" style="margin-bottom:12px" hidden>
       <h3>Kas harian</h3>
       <p class="muted chart-sub">Dari tombol buka &amp; tutup kasir di HP kasir. Seharusnya = kas awal + penjualan tunai selama kasir buka. Penjaga tidak melihat angka ini.</p>
       <div id="kasSummary"></div>
       <div class="list" id="kasList"></div>
     </div>
-    <div class="card" style="margin-bottom:12px">
-      <h3 style="margin-bottom:8px">Uang keluar untuk apa saja</h3>
-      <div id="finCats"></div>
-    </div>
+    <div id="finCats" hidden></div>
     <div class="card" id="advCard" style="margin-bottom:12px" hidden>
       <div class="row wrap" style="margin-bottom:4px">
         <h3 class="grow" style="min-width:140px">Kasbon karyawan</h3>
@@ -210,12 +219,12 @@
     </div>
     <div class="card">
       <div class="row wrap" style="margin-bottom:6px">
-        <h3 class="grow" style="min-width:120px">Catatan kas</h3>
+        <h3 class="grow" style="min-width:120px">Catatan kas hari ini</h3>
         <button class="btn danger small" data-addfin="keluar">Catat pengeluaran</button>
         <button class="btn ghost small" data-addfin="masuk">Catat pemasukan</button>
       </div>
       <div class="list" id="finList"></div>
-      <div class="row wrap" style="margin-top:12px"><button class="btn ghost" id="btnFinCsv" data-ic="download">Unduh CSV (bisa dibuka di Excel)</button></div>
+      <p class="muted" style="font-size:13px;margin:12px 0 0">Untung, uang keluar per jenis, dan catatan hari-hari sebelumnya ada di menu <b>Laporan</b>.</p>
     </div>
   </section>
 
@@ -687,9 +696,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=55"></script>
+<script src="../config.js?v=56"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=55"></script>
+<script src="../assets/common.js?v=56"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -1150,6 +1159,7 @@ function columnChart(el, data, fmt) {
 }
 
 let repData = [], repCharts = null;
+let repFin = { tx: [], cf: [], a: "", b: "" };
 async function renderReport() {
   const [a, b] = sortedRange($("#repFrom").value, $("#repTo").value);
   loadingInto("repStats", "repItems", "repDays", "repTrend", "repHours");
@@ -1162,8 +1172,11 @@ async function renderReport() {
   catch (e) { return errorInto(e, "repStats", "repItems", "repDays", "repTrend", "repHours"); }
   if (hideToday) { list = list.filter((t) => dayKey(t.time) !== today); cf = cf.filter((c) => String(c.date).slice(0, 10) !== today); }
   repData = list;
+  repFin = { tx: list, cf, a, b };
+  $("#repCats").innerHTML = cfCatsHtml(cf);
+  $("#repCf").innerHTML = cfListHtml(cf, false, `<div class="empty">Belum ada catatan keuangan di periode ini.</div>`);
   const omzet = list.reduce((s, t) => s + t.total, 0);
-  const biaya = cf.filter((c) => c.type === "keluar" && !c.cat.startsWith("Prive")).reduce((s, c) => s + c.amount, 0);
+  const biaya = cf.filter((c) => c.type === "keluar" && !c.cat.startsWith("Prive") && !c.advance_id).reduce((s, c) => s + c.amount, 0);
   const h = hppOf(list);
   const labaKotor = omzet - h.hpp, laba = labaKotor - biaya;
   const items = {};
@@ -1324,7 +1337,8 @@ async function forceCloseCash(id) {
 }
 
 async function renderFinance() {
-  const [a, b] = sortedRange($("#finFrom").value, $("#finTo").value);
+  const a = dayKey(new Date()), b = a;   // Keuangan hanya hari ini; periode lain ada di Laporan
+  $("#finToday").textContent = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   loadingInto("finStats", "finCats", "finList");
   try {
     const [tx, cf] = await Promise.all([fetchTx(a, b), fetchCashflow(a, b)]);
@@ -1366,18 +1380,24 @@ async function renderFinance() {
       </div>`}
     </div>
     ${hppNote(h) ? `<p class="muted" style="font-size:13px;margin:10px 0 0">${hppNote(h)}</p>` : ""}`;
+  $("#finList").innerHTML = cfListHtml(cf, true, `<div class="empty">Belum ada catatan hari ini. Setiap belanja bahan, gas, atau bayar gaji, catat lewat tombol "Catat pengeluaran".</div>`);
+}
+// Uang keluar per jenis (dipakai Laporan)
+function cfCatsHtml(cf) {
   const cats = {};
   cf.filter((c) => c.type === "keluar").forEach((c) => { cats[c.cat] = (cats[c.cat] || 0) + c.amount; });
   const rows = Object.entries(cats).sort((x, y) => y[1] - x[1]);
-  const max = rows.length ? rows[0][1] : 1;
-  $("#finCats").innerHTML = rows.length ? `<table class="t">${rows.map(([n, v]) =>
+  const max = rows.length ? rows[0][1] : 1, keluar = rows.reduce((t, r) => t + r[1], 0);
+  return rows.length ? `<table class="t">${rows.map(([n, v]) =>
     `<tr><td>${esc(n)}<div class="bar"><i style="width:${(v / max) * 100}%"></i></div></td><td class="right num">${rp(v)}</td></tr>`).join("")}<tr><td><b>Total</b></td><td class="right num"><b>${rp(keluar)}</b></td></tr></table>`
     : `<div class="empty">Belum ada pengeluaran tercatat di periode ini.</div>`;
-  // Catatan dikelompokkan per hari (terbaru di atas); hanya hari teratas yang terbuka supaya tidak memanjang
+}
+// Catatan kas dikelompokkan per hari (terbaru di atas); hanya hari teratas yang terbuka. editable = tombol Hapus
+function cfListHtml(cf, editable, emptyHtml) {
   const groups = {};
   cf.forEach((c) => (groups[String(c.date).slice(0, 10)] ||= []).push(c));
   const keys = Object.keys(groups).sort((x, y) => y.localeCompare(x));
-  $("#finList").innerHTML = keys.length ? keys.map((k, i) => {
+  return keys.length ? keys.map((k, i) => {
     const items = groups[k].sort((x, y) => y.created_at.localeCompare(x.created_at));
     const inn = items.filter((c) => c.type === "masuk").reduce((t, c) => t + c.amount, 0);
     const out = items.filter((c) => c.type === "keluar").reduce((t, c) => t + c.amount, 0);
@@ -1392,10 +1412,10 @@ async function renderFinance() {
           <div class="muted" style="font-size:13px">${c.via === "tunai" ? "Tunai" : "Rekening"}${c.by_name && c.by_name !== "Pemilik" ? ` · dicatat <b>${esc(c.by_name)}</b> ${fmtTime(c.created_at)}` : ""}${c.note ? " · " + esc(c.note) : ""}</div>
         </div>
         <div class="num ${c.type === "masuk" ? "amt-in" : "amt-out"}">${c.type === "masuk" ? "+" : "−"}${rp(c.amount)}</div>
-        ${c.advance_id ? `<span class="tag" title="Hapus lewat Riwayat kasbon">Kasbon</span>` : `<button class="btn ghost small" data-delfin="${c.id}">Hapus</button>`}
+        ${c.advance_id ? `<span class="tag" title="Hapus lewat Riwayat kasbon">Kasbon</span>` : editable ? `<button class="btn ghost small" data-delfin="${c.id}">Hapus</button>` : ""}
       </div>`).join("")}
     </details>`;
-  }).join("") : `<div class="empty">Belum ada catatan di periode ini. Setiap belanja bahan, gas, atau bayar gaji, catat lewat tombol "Catat pengeluaran".</div>`;
+  }).join("") : emptyHtml;
 }
 /* ---------- Saldo tunai & rekening (migrasi 012) ---------- */
 // Kas hari ini: uang di laci & QRIS masuk hari ini. Uang awal laci diisi pemilik tiap hari
@@ -1585,7 +1605,7 @@ async function saveFin() {
   closeModal("mFin"); renderFinance(); toast("Tersimpan");
 }
 function exportFinCsv() {
-  const { tx, cf, a, b } = finData;
+  const { tx, cf, a, b } = repFin;
   const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
   const lines = [["Tanggal", "Jenis", "Kategori", "Via", "Masuk", "Keluar", "Catatan"].map(q).join(";")];
   const days = {};
@@ -2679,7 +2699,7 @@ const finManual = () => { markPeriod("fin", "data-frange", null); renderFinance(
 $("#finFrom").addEventListener("change", finManual);
 $("#finTo").addEventListener("change", finManual);
 $("#fSave").onclick = saveFin;
-$("#btnFinCsv").onclick = exportFinCsv;
+$("#btnRepFinCsv").onclick = exportFinCsv;
 bindMoneyInput($("#fAmt")); bindMoneyInput($("#pPrice"));
 $("#histDate").addEventListener("change", renderHistory);
 $("#histFilter").addEventListener("click", (e) => { const b = e.target.closest("[data-hf]"); if (b) { histFilter = b.dataset.hf; drawHistory(); } });
