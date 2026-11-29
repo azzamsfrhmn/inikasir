@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=54">
+<link rel="stylesheet" href="../assets/app.css?v=55">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -361,7 +361,10 @@
         <div class="split">
           <div>
             <div class="muted" style="font-size:13px">Kode toko</div>
-            <div class="code-big" id="joinCode">------</div>
+            <button type="button" class="code-copy" id="joinCodeCopy" aria-label="Salin kode toko">
+              <span class="code-big" id="joinCode">------</span>
+              <span class="code-copy-hint">Ketuk untuk salin</span>
+            </button>
             <button class="btn ghost small" id="btnNewCode">Ganti kode</button>
           </div>
           <div>
@@ -684,9 +687,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=54"></script>
+<script src="../config.js?v=55"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=54"></script>
+<script src="../assets/common.js?v=55"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -2325,6 +2328,13 @@ function setAkunTab(t) {
   $$("#akunTabs button").forEach((b) => { b.classList.toggle("active", b.dataset.akun === t); b.setAttribute("aria-selected", b.dataset.akun === t); });
   $$("#pg-setelan [data-acc]").forEach((el) => (el.hidden = el.dataset.acc !== t));
 }
+$("#joinCodeCopy").addEventListener("click", async () => {
+  const code = $("#joinCode").textContent.trim();
+  if (!code || code.includes("-")) return;
+  try { await navigator.clipboard.writeText(code); }
+  catch (e) { const t = document.createElement("textarea"); t.value = code; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  toast("Kode toko " + code + " disalin");
+});
 $("#akunTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-akun]"); if (b) { setAkunTab(b.dataset.akun); window.scrollTo(0, 0); } });
 async function renderSettings() {
   $("#setName").value = shop.name; $("#setAddr").value = shop.address; $("#setPhone").value = shop.phone;
@@ -2334,7 +2344,7 @@ async function renderSettings() {
   renderReceiptSettings();
   const [pin, dev] = await Promise.all([
     sb.rpc("has_kasir_pin", { p_store: shop.id }),
-    sb.from("store_members").select("user_id,device_name,last_seen,created_at").eq("store_id", shop.id).eq("role", "kasir").order("created_at"),
+    sb.from("store_members").select("*").eq("store_id", shop.id).eq("role", "kasir").order("created_at"),
   ]);
   hasPin = !pin.error && pin.data === true;
   $("#pinStatus").textContent = pin.error ? "Gagal memeriksa" : hasPin ? "Sudah diatur" : "Belum diatur";
@@ -2343,6 +2353,7 @@ async function renderSettings() {
   $("#deviceList").innerHTML = dev.error ? `<div class="empty">${esc(errMsg(dev.error))}</div>` : devices.length ? devices.map((d) => `
     <div class="it">
       <div class="grow"><div style="font-weight:600">${esc(d.device_name || "HP kasir")}</div>
+        ${d.device_info ? `<div class="dev-info">${esc(d.device_info)}</div>` : ""}
         <div class="muted" style="font-size:13px">${d.last_seen ? "Terakhir aktif " + new Date(d.last_seen).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Belum pernah mencatat penjualan"}</div></div>
       <button class="btn ghost small" data-rename="${d.user_id}">Ganti nama</button>
       <button class="btn ghost small" data-unlink="${d.user_id}">Putuskan</button>

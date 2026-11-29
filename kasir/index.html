@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=54">
+<link rel="stylesheet" href="../assets/app.css?v=55">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -299,9 +299,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=54"></script>
+<script src="../config.js?v=55"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=54"></script>
+<script src="../assets/common.js?v=55"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -538,6 +538,38 @@ $("#cChoose").addEventListener("click", (e) => {
   joinPick = null; $("#cChoose").hidden = true; $("#cSubmit").hidden = false;
 }));
 
+// Jenis perangkat HP ini (contoh "Redmi Note 8 · Android 11 · Chrome"), dikirim sekali per buka aplikasi (migrasi 019)
+let deviceInfoSent = false;
+async function deviceInfo() {
+  const ua = navigator.userAgent;
+  let model = "", os = "", browser = "";
+  try {
+    if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+      const h = await navigator.userAgentData.getHighEntropyValues(["model", "platformVersion"]);
+      model = (h.model || "").trim();
+      const plat = navigator.userAgentData.platform || "";
+      if (plat === "Android") os = "Android " + String(h.platformVersion || "").split(".")[0];
+      else if (plat) os = plat === "macOS" ? "Mac" : plat;
+      const b = (navigator.userAgentData.brands || []).find((x) => !/Not.?A.?Brand|Chromium/i.test(x.brand));
+      if (b) browser = b.brand.replace("Google ", "");
+    }
+  } catch (e) { /* abaikan */ }
+  if (!os) {
+    const a = ua.match(/Android\s([\d.]+)/), i = ua.match(/(iPhone|iPad).*?OS (\d+)/);
+    os = a ? "Android " + a[1].split(".")[0] : i ? `${i[1]} iOS ${i[2]}` : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
+  }
+  if (!model) { const m = ua.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/); if (m && m[1] !== "K") model = m[1].trim(); }
+  if (!browser) browser = /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "";
+  return [model, os, browser].filter(Boolean).join(" · ");
+}
+async function sendDeviceInfo() {
+  if (deviceInfoSent || !sb || !storeId) return;
+  const info = await deviceInfo();
+  if (!info) return;
+  const { error } = await sb.rpc("set_device_info", { p_store: storeId, p_info: info });
+  if (!error || !isNetworkError(error)) deviceInfoSent = true;   // 019 belum dipasang: tidak usah dicoba terus
+}
+
 /* ---------- Data toko & produk ---------- */
 let lastRefresh = 0;
 async function refreshData(force) {
@@ -574,6 +606,7 @@ async function refreshData(force) {
     await checkOpen();
     gate();
     loadTodayCash();
+    sendDeviceInfo();
     if (kTab === "stok") renderStock();
     startLiveProducts();
   } catch (e) {
