@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=38">
+<link rel="stylesheet" href="../assets/app.css?v=39">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -580,9 +580,10 @@
 
 <!-- Saldo awal -->
 <div class="modal" id="mBal"><div class="box stack" style="max-width:420px">
-  <h2 style="margin:0">Uang awal di laci</h2>
-  <p class="muted" style="margin:0;font-size:14px">Hitung uang di laci <b>hari ini</b> sebelum toko buka (modal kembalian), lalu isi di sini. Penjaga tidak perlu mengisi apa-apa.</p>
+  <h2 style="margin:0">Uang awal hari ini</h2>
+  <p class="muted" style="margin:0;font-size:14px">Isi <b>sebelum toko buka</b>: uang di laci (modal kembalian) dan saldo rekening tujuan QRIS, cek di m-banking. Penjaga tidak perlu mengisi apa-apa.</p>
   <div><label class="f" for="blCash">Uang di laci saat buka (Rp)</label><input class="in num" id="blCash" inputmode="numeric" style="font-size:18px;font-weight:700"></div>
+  <div><label class="f" for="blBank">Saldo rekening saat buka (Rp)</label><input class="in num" id="blBank" inputmode="numeric" style="font-size:18px;font-weight:700"></div>
   <div class="err" id="blErr"></div>
   <div class="row modal-actions"><div class="grow"></div><button class="btn ghost" data-close="mBal">Batal</button><button class="btn primary" id="blSave">Simpan</button></div>
 </div></div>
@@ -646,9 +647,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=38"></script>
+<script src="../config.js?v=39"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=38"></script>
+<script src="../assets/common.js?v=39"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -1311,13 +1312,13 @@ async function renderFinance() {
         <tr><td>Pengeluaran usaha</td><td>− ${rp(opCost)}</td></tr>
         <tr class="sum"><td>${laba >= 0 ? "Untung bersih" : "Rugi"}</td><td>${rp(laba)}</td></tr>
       </table>
-      <div>
+      ${a === b && a === dayKey(new Date()) ? "" : `<div>
         <table class="ledger">
-          <tr><td>Seharusnya ada di laci</td><td>${rp(kasTunai)}</td></tr>
-          <tr><td>Seharusnya masuk rekening</td><td>${rp(kasBank)}</td></tr>
+          <tr><td>Tunai bersih periode ini</td><td>${rp(kasTunai)}</td></tr>
+          <tr><td>Rekening bersih periode ini</td><td>${rp(kasBank)}</td></tr>
         </table>
-        <p class="muted" style="font-size:13px;margin:8px 0 0">Bandingkan dengan uang di laci saat tutup toko. Angka ini menghitung penjualan, pemasukan lain${masuk ? ` (${rp(masuk)})` : ""}, dan semua pengeluaran${prive ? `, termasuk ambil pribadi ${rp(prive)}` : ""}${advOut ? `${prive ? " dan" : ", termasuk"} kasbon ${rp(advOut)}` : ""} di periode ini.</p>
-      </div>
+        <p class="muted" style="font-size:13px;margin:8px 0 0">Tambahan uang tunai dan rekening selama periode ini, belum termasuk uang awal. Angka ini menghitung penjualan, pemasukan lain${masuk ? ` (${rp(masuk)})` : ""}, dan semua pengeluaran${prive ? `, termasuk ambil pribadi ${rp(prive)}` : ""}${advOut ? `${prive ? " dan" : ", termasuk"} kasbon ${rp(advOut)}` : ""} di periode ini.</p>
+      </div>`}
     </div>
     ${hppNote(h) ? `<p class="muted" style="font-size:13px;margin:10px 0 0">${hppNote(h)}</p>` : ""}`;
   const cats = {};
@@ -1359,27 +1360,27 @@ async function renderBalance() {
   const today = dayKey(new Date());
   const from = startOfDay(today).toISOString();
   const [st, tx, cf] = await Promise.all([
-    sb.from("stores").select("opening_cash,opening_date").eq("id", shop.id).maybeSingle(),
+    sb.from("stores").select("opening_cash,opening_bank,opening_date").eq("id", shop.id).maybeSingle(),
     sb.from("transactions").select("total,method").eq("store_id", shop.id).eq("voided", false).gte("created_at", from),
     sb.from("cashflow").select("amount,type,via").eq("store_id", shop.id).eq("date", today),
   ]);
   if (st.error || tx.error || cf.error || !st.data) { card.hidden = true; return; }   // migrasi 012 belum dipasang
   card.hidden = false;
   const set = String(st.data.opening_date || "").slice(0, 10) === today;
-  const open = set ? st.data.opening_cash || 0 : 0;
+  const open = set ? st.data.opening_cash || 0 : 0, openB = set ? st.data.opening_bank || 0 : 0;
   const sale = (m) => tx.data.filter((t) => t.method === m).reduce((x, t) => x + t.total, 0);
   const flow = (via, type) => cf.data.filter((c) => c.via === via && c.type === type).reduce((x, c) => x + c.amount, 0);
   const cIn = sale("tunai") + flow("tunai", "masuk"), cOut = flow("tunai", "keluar");
   const qIn = sale("qris") + flow("bank", "masuk"), qOut = flow("bank", "keluar");
-  const laci = open + cIn - cOut, qris = qIn - qOut;
+  const laci = open + cIn - cOut, rek = openB + qIn - qOut;
   const row = (label, v, sign) => `<tr><td>${label}</td><td class="num">${sign}${rp(v)}</td></tr>`;
   card.innerHTML = `<div class="row" style="margin-bottom:8px"><h3 class="grow" style="margin:0">Kas hari ini</h3>
-      <button class="btn ${set ? "ghost" : "primary"} small" id="btnBal">${set ? "Ubah uang awal" : "Isi uang awal laci"}</button></div>
-    ${set ? "" : `<div class="note" style="margin-bottom:10px">Uang awal di laci hari ini belum diisi. Hitung uang di laci saat buka, lalu ketuk <b>Isi uang awal laci</b>.</div>`}
+      <button class="btn ${set ? "ghost" : "primary"} small" id="btnBal">${set ? "Ubah uang awal" : "Isi uang awal"}</button></div>
+    ${set ? "" : `<div class="note" style="margin-bottom:10px">Uang awal hari ini belum diisi. Hitung uang di laci dan cek saldo rekening saat buka, lalu ketuk <b>Isi uang awal</b>.</div>`}
     <div class="bal">
       <div><span>${ic("cash")}Di laci</span><b class="num">${rp(laci)}</b></div>
-      <div><span>${ic("qr")}QRIS</span><b class="num">${rp(qris)}</b></div>
-      <div class="tot"><span>Total</span><b class="num">${rp(laci + qris)}</b></div>
+      <div><span>${ic("qr")}Di rekening</span><b class="num">${rp(rek)}</b></div>
+      <div class="tot"><span>Total laci + rekening</span><b class="num">${rp(laci + rek)}</b></div>
     </div>
     <table class="ledger" style="font-size:14px;margin-top:10px">
       <tr><td colspan="2" style="text-align:left;padding-left:0"><b>Laci</b></td></tr>
@@ -1387,27 +1388,29 @@ async function renderBalance() {
       ${row("Penjualan tunai & uang masuk", cIn, "+")}
       ${row("Belanja & uang keluar tunai", cOut, "−")}
       <tr class="sum"><td>Seharusnya di laci</td><td class="num">${rp(laci)}</td></tr>
-      <tr><td colspan="2" style="text-align:left;padding-left:0;padding-top:14px"><b>QRIS</b></td></tr>
+      <tr><td colspan="2" style="text-align:left;padding-left:0;padding-top:14px"><b>Rekening</b></td></tr>
+      <tr><td>Saldo awal${set ? "" : " (belum diisi)"}</td><td class="num">${rp(openB)}</td></tr>
       ${row("Penjualan QRIS & uang masuk", qIn, "+")}
-      ${row("Belanja pakai QRIS kios", qOut, "−")}
-      <tr class="sum"><td>QRIS bersih hari ini</td><td class="num">${rp(qris)}</td></tr>
+      ${row("Belanja pakai QRIS kios & keluar", qOut, "−")}
+      <tr class="sum"><td>Seharusnya di rekening</td><td class="num">${rp(rek)}</td></tr>
     </table>`;
-  balData = { set, open };
+  balData = { set, open, openB };
   applyIcons(card);
 }
 let balData = null;
 function openBal() {
   $("#blCash").value = balData && balData.set ? balData.open.toLocaleString("id-ID") : "";
+  $("#blBank").value = balData && balData.set ? balData.openB.toLocaleString("id-ID") : "";
   $("#blErr").textContent = "";
   openModal("mBal"); setTimeout(() => $("#blCash").focus(), 60);
 }
 async function saveBal() {
-  if ($("#blCash").value.trim() === "") return ($("#blErr").textContent = "Isi jumlahnya (isi 0 kalau laci kosong).");
+  if ($("#blCash").value.trim() === "" || $("#blBank").value.trim() === "") return ($("#blErr").textContent = "Isi keduanya (isi 0 kalau kosong).");
   const btn = $("#blSave"); setBusy(btn, "Menyimpan...");
-  const { error } = await sb.from("stores").update({ opening_cash: parseNum($("#blCash").value), opening_bank: 0, opening_date: dayKey(new Date()) }).eq("id", shop.id);
+  const { error } = await sb.from("stores").update({ opening_cash: parseNum($("#blCash").value), opening_bank: parseNum($("#blBank").value), opening_date: dayKey(new Date()) }).eq("id", shop.id);
   setBusy(btn);
   if (error) return ($("#blErr").textContent = errMsg(error));
-  closeModal("mBal"); renderBalance(); toast("Uang awal laci tersimpan");
+  closeModal("mBal"); renderBalance(); toast("Uang awal tersimpan");
 }
 
 /* ---------- Kasbon karyawan (migrasi 012) ---------- */
@@ -1477,7 +1480,7 @@ async function delAdv(id) {
 }
 $("#balCard").addEventListener("click", (e) => { if (e.target.closest("#btnBal")) openBal(); });
 $("#blSave").onclick = saveBal;
-bindMoneyInput($("#blCash")); bindMoneyInput($("#avAmt"));
+bindMoneyInput($("#blCash")); bindMoneyInput($("#blBank")); bindMoneyInput($("#avAmt"));
 $("#btnAdvNew").onclick = () => openAdv("kasbon");
 $("#btnAdvPay").onclick = () => openAdv("bayar");
 $("#advCard").addEventListener("click", (e) => {
