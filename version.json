@@ -1,8 +1,7 @@
 {
-  "version": "1.41",
+  "version": "1.42",
   "date": "2026-11-30",
   "notes": [
-    "Riwayat: geser hari dengan panah, tombol Hari ini/Kemarin, tanggal format Indonesia",
-    "Riwayat: cari transaksi, filter Batal, isi pesanan & nama HP kasir lebih jelas"
+    "Laporan, Harian: rincian tiap hari lengkap: penjualan, produk terjual, belanja dan pengeluaran (siapa, untuk apa), uang masuk, kasbon, uang awal dan seharusnya di laci/rekening"
   ]
 }
