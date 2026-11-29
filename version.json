@@ -1,8 +1,7 @@
 {
-  "version": "1.31",
+  "version": "1.32",
   "date": "2026-11-30",
   "notes": [
-    "Belanja bahan di HP kasir sekaligus menambah stok bahan: pilih bahan dan jumlahnya di form belanja",
-    "Admin melihat harga terakhir per kg/pcs tiap bahan"
+    "Form belanja di kasir: pilihan bahan hanya muncul untuk belanja Bahan baku"
   ]
 }
