@@ -88,6 +88,45 @@ function toast(msg) {
 }
 function openModal(id) { $("#" + id).classList.add("show"); }
 function closeModal(id) { $("#" + id).classList.remove("show"); }
+// Popup konfirmasi bergaya aplikasi (pengganti confirm() bawaan browser).
+// await ask("Hapus produk ini?", { ok: "Hapus", danger: true }) -> true / false
+function ask(message, opt = {}) {
+  let m = document.getElementById("mAsk");
+  if (!m) {
+    m = document.createElement("div");
+    m.className = "modal ask"; m.id = "mAsk";
+    m.setAttribute("role", "alertdialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-labelledby", "askTitle");
+    m.innerHTML = `<div class="box stack" style="max-width:420px">
+      <h2 id="askTitle" style="margin:0"></h2>
+      <p id="askMsg" class="muted" style="margin:0;white-space:pre-line"></p>
+      <div class="row modal-actions"><div class="grow"></div><button type="button" class="btn ghost" id="askNo"></button><button type="button" class="btn primary" id="askYes"></button></div>
+    </div>`;
+    document.body.appendChild(m);
+  }
+  if (m._done) m._done(false);   // popup sebelumnya belum dijawab
+  $("#askTitle").textContent = opt.title || "Yakin?";
+  $("#askMsg").textContent = message || "";
+  $("#askMsg").hidden = !message;
+  $("#askNo").textContent = opt.cancel || "Batal";
+  const yes = $("#askYes");
+  yes.textContent = opt.ok || "Ya";
+  yes.className = "btn " + (opt.danger ? "danger-solid" : "primary");
+  return new Promise((resolve) => {
+    const obs = new MutationObserver(() => { if (!m.classList.contains("show")) done(false); });
+    function done(v) {
+      if (!m._done) return;
+      m._done = null; obs.disconnect();
+      m.classList.remove("show"); resolve(v);
+    }
+    m._done = done;
+    yes.onclick = () => done(true);
+    $("#askNo").onclick = () => done(false);
+    m.onclick = (e) => { if (e.target === m) done(false); };
+    m.classList.add("show");
+    obs.observe(m, { attributes: true, attributeFilter: ["class"] });
+    setTimeout(() => yes.focus(), 30);
+  });
+}
 function download(name, content, type) {
   const blob = new Blob([content], { type });
   const a = document.createElement("a");

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=49">
+<link rel="stylesheet" href="../assets/app.css?v=50">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -299,9 +299,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=49"></script>
+<script src="../config.js?v=50"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=49"></script>
+<script src="../assets/common.js?v=50"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -736,7 +736,7 @@ function renderExp() {
     </div>`).join("") + `<table class="ledger" style="margin-top:8px"><tr><td>Tunai</td><td>${rp(sum("tunai"))}</td></tr><tr><td>QRIS kios</td><td>${rp(sum("bank"))}</td></tr><tr class="sum"><td>Total belanja</td><td>${rp(sum())}</td></tr></table>`
     : `<div class="empty">Belum ada belanja yang dicatat hari ini.</div>`;
 }
-function submitExpense(e) {
+async function submitExpense(e) {
   e.preventDefault();
   const amount = parseNum($("#exAmt").value);
   let cat = $("#exCat").value.trim(), note = $("#exNote").value.trim();
@@ -755,7 +755,7 @@ function submitExpense(e) {
   if (!cat) { $("#exErr").textContent = "Pilih atau tulis untuk apa belanjanya."; return $("#exCat").focus(); }
   const itemText = items.map((x) => `${x.m.name} ${fmtQty(x.qty)} ${x.m.unit}`).join(", ");
   if (!note && itemText) note = itemText.slice(0, 120);
-  if (!confirm(`Simpan belanja "${cat}" ${rp(amount)} pakai ${exVia === "tunai" ? "uang laci" : "QRIS kios"}?${itemText ? `\nStok bertambah: ${itemText}` : ""}\nSetelah disimpan tidak bisa diubah.`)) return;
+  if (!(await ask(`${cat} ${rp(amount)}, bayar pakai ${exVia === "tunai" ? "uang laci" : "QRIS kios"}.${itemText ? `\nStok bertambah: ${itemText}.` : ""}\nSetelah disimpan tidak bisa diubah.`, { title: "Simpan belanja?", ok: "Simpan" }))) return;
   const time = new Date().toISOString();
   const ex = { op: "expense", id: uuid(), store_id: storeId, amount, cat, via: exVia, note, time };
   queue.push(ex);
@@ -939,19 +939,19 @@ $("#openForm").addEventListener("submit", (e) => {
   gate(); toast("Kasir dibuka. Selamat jualan.");
   flushQueue();
 });
-function openCloseCash() {
+async function openCloseCash() {
   if (!cashSession) return;
-  if (cart.length && !confirm("Masih ada pesanan di keranjang yang belum dibayar. Tetap tutup kasir?")) return;
+  if (cart.length && !(await ask("Masih ada pesanan di keranjang yang belum dibayar.", { title: "Tetap tutup kasir?", ok: "Tutup kasir" }))) return;
   $("#clTitle").textContent = "Tutup kasir";
   $("#clForm").hidden = false; $("#clResult").innerHTML = ""; $("#clErr").textContent = "";
   $("#clActions").innerHTML = `<div class="grow"></div><button class="btn ghost" data-close="mClose">Batal</button><button class="btn danger" id="clGo">Tutup kasir</button>`;
   openModal("mClose"); setTimeout(() => $("#clCash").focus(), 60);
 }
-function submitCloseCash() {
+async function submitCloseCash() {
   const v = $("#clCash").value.trim();
   if (v === "") return ($("#clErr").textContent = "Isi jumlah uang di laci (isi 0 kalau kosong).");
   const amount = parseNum(v);
-  if (!confirm(`Tutup kasir dengan uang di laci ${rp(amount)}?`)) return;
+  if (!(await ask(`Uang di laci ${rp(amount)}.`, { title: "Tutup kasir?", ok: "Tutup kasir" }))) return;
   queue.push({ op: "close", id: cashSession.id, store_id: storeId, closing: amount, note: $("#clNote").value.trim(), time: new Date().toISOString() });
   local.set(K.queue, queue);
   const opened = cashSession.opened_at;
@@ -1042,7 +1042,7 @@ async function loadShiftSummary() {
       </div>`).join("") : `<div class="empty">Belum ada penjualan di shift ini.</div>`}</div>`;
 }
 async function voidSale(id, no) {
-  if (!confirm(`Batalkan transaksi ${no}? Transaksi tidak dihitung lagi di laporan.`)) return;
+  if (!(await ask("Transaksi tidak dihitung lagi di laporan.", { title: `Batalkan transaksi ${no}?`, ok: "Batalkan transaksi", cancel: "Jangan", danger: true }))) return;
   const { error } = await sb.rpc("void_own_sale", { p_shift: shift.id, p_tx: id });
   if (error) return toast(errMsg(error));
   toast("Transaksi dibatalkan"); loadShiftSummary();
@@ -1059,8 +1059,8 @@ async function submitCashOut() {
   toast(`Uang keluar ${rp(amount)} dicatat`);
   if (can("view_shift")) loadShiftSummary();
 }
-function openEndShift() {
-  if (cart.length && !confirm("Masih ada pesanan di keranjang yang belum dibayar. Tetap tutup shift?")) return;
+async function openEndShift() {
+  if (cart.length && !(await ask("Masih ada pesanan di keranjang yang belum dibayar.", { title: "Tetap tutup shift?", ok: "Tutup shift" }))) return;
   closeModal("mShift");
   $("#enTitle").textContent = "Tutup shift " + shift.employee_name;
   $("#enForm").hidden = false; $("#enResult").innerHTML = ""; $("#enErr").textContent = "";
@@ -1076,7 +1076,7 @@ async function submitEndShift() {
     setBusy(btn);
     return ($("#enErr").textContent = `Masih ada ${pending} penjualan belum terkirim. Tutup shift butuh internet supaya semua penjualan tercatat. Coba lagi saat ada sinyal.`);
   }
-  if (!confirm(`Tutup shift dengan kas akhir ${rp(parseNum($("#enCash").value))}?`)) return setBusy(btn);
+  if (!(await ask(`Kas akhir ${rp(parseNum($("#enCash").value))}.`, { title: "Tutup shift?", ok: "Tutup shift" }))) return setBusy(btn);
   setBusy(btn, "Menutup...");
   const { data, error } = await sb.rpc("end_shift", { p_shift: shift.id, p_closing_cash: parseNum($("#enCash").value), p_note: $("#enNote").value.trim() });
   setBusy(btn);
@@ -1124,7 +1124,7 @@ $("#search").addEventListener("input", renderProducts);
 $("#cartBar").onclick = () => setCartOpen(true);
 $("#cartClose").onclick = () => setCartOpen(false);
 $("#backdrop").onclick = () => setCartOpen(false);
-$("#cartClear").onclick = () => { if (cart.length && confirm("Kosongkan pesanan?")) { cart = []; renderCart(); setCartOpen(false); } };
+$("#cartClear").onclick = async () => { if (cart.length && (await ask("Semua item di keranjang dihapus.", { title: "Kosongkan pesanan?", ok: "Kosongkan", danger: true }))) { cart = []; renderCart(); setCartOpen(false); } };
 $("#btnPay").onclick = openPay;
 bindMoneyInput($("#cashIn"));
 $("#cashIn").addEventListener("input", updateChange);

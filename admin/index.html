@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=49">
+<link rel="stylesheet" href="../assets/app.css?v=50">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -668,9 +668,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=49"></script>
+<script src="../config.js?v=50"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=49"></script>
+<script src="../assets/common.js?v=50"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -876,7 +876,7 @@ async function setRsPeriod(period) {
 async function doReset() {
   if ($("#rsConfirm").value.trim().toUpperCase() !== "HAPUS") return;
   const period = rsPeriod;
-  if (period !== "today" && !confirm(`Yakin menghapus SEMUA data ${RS[period]}? Ini tidak bisa dikembalikan.`)) return;
+  if (period !== "today" && !(await ask("Ini tidak bisa dikembalikan.", { title: `Hapus SEMUA data ${RS[period]}?`, ok: "Hapus semua", danger: true }))) return;
   const btn = $("#rsGo"); setBusy(btn, "Menghapus...");
   let { data, error } = await sb.rpc("reset_period", { p_store: shop.id, p_period: period });
   // migrasi 011 belum dipasang: hari ini masih bisa lewat fungsi lama (010)
@@ -1293,7 +1293,7 @@ async function renderCashSessions(a, b, txs) {
   }).join("") : `<div class="empty">Belum ada catatan buka/tutup kasir di periode ini.</div>`;
 }
 async function forceCloseCash(id) {
-  if (!confirm("Tutup paksa kasir ini? Pakai kalau penjaga lupa menutup. Kas akhir tidak tercatat.")) return;
+  if (!(await ask("Pakai kalau penjaga lupa menutup. Kas akhir tidak tercatat.", { title: "Tutup paksa kasir ini?", ok: "Tutup paksa", danger: true }))) return;
   const { error } = await sb.rpc("force_close_cash", { p_id: id });
   if (error) return toast(errMsg(error));
   toast("Kasir ditutup"); renderFinance();
@@ -1494,7 +1494,7 @@ async function saveAdv() {
 }
 async function delAdv(id) {
   const a = advRows.find((x) => x.id === id); if (!a) return;
-  if (!confirm(`Hapus catatan kasbon ${a.employee} ${rp(a.amount)}? Catatan kasnya ikut terhapus.`)) return;
+  if (!(await ask("Catatan kasnya ikut terhapus.", { title: `Hapus kasbon ${a.employee} ${rp(a.amount)}?`, ok: "Hapus", danger: true }))) return;
   const { error } = await sb.from("advances").delete().eq("id", id);
   if (error) return toast(errMsg(error));
   renderFinance(); toast("Dihapus");
@@ -1584,7 +1584,7 @@ function showDetail(id) {
 }
 async function voidTx() {
   const tx = detailTx;
-  if (!tx || !confirm(`Batalkan transaksi ${tx.no} senilai ${rp(tx.total)}?\nTransaksi tidak dihitung lagi di laporan.`)) return;
+  if (!tx || !(await ask("Transaksi tidak dihitung lagi di laporan.", { title: `Batalkan transaksi ${tx.no} senilai ${rp(tx.total)}?`, ok: "Batalkan transaksi", cancel: "Jangan", danger: true }))) return;
   const { error } = await sb.from("transactions").update({ voided: true, voided_at: new Date().toISOString() }).eq("id", tx.id);
   if (error) return toast(errMsg(error));
   closeModal("mReceipt"); renderHistory(); refreshToday(); toast("Transaksi dibatalkan");
@@ -1833,7 +1833,7 @@ async function saveMatEdit() {
   closeModal("mMatEdit"); loadMaterials(); toast("Tersimpan");
 }
 async function delMat() {
-  if (!matSel || !confirm(`Hapus bahan ${matSel.name} beserta riwayatnya? Kalau hanya tidak dipakai lagi, cukup hilangkan centang "Tampilkan di HP kasir".`)) return;
+  if (!matSel || !(await ask(`Riwayatnya ikut terhapus. Kalau hanya tidak dipakai lagi, cukup hilangkan centang "Tampilkan di HP kasir".`, { title: `Hapus bahan ${matSel.name}?`, ok: "Hapus", danger: true }))) return;
   const { error } = await sb.from("materials").delete().eq("id", matSel.id);
   if (error) return ($("#meErr").textContent = errMsg(error));
   closeModal("mMatEdit"); loadMaterials(); toast("Bahan dihapus");
@@ -2057,7 +2057,7 @@ async function renameCat(i, name) {
 }
 async function deleteCat(i) {
   const cats = allCats(), c = cats[i], n = products.filter((p) => p.cat === c).length;
-  if (!confirm(n ? `Hapus kategori ${c}? ${n} produk di dalamnya jadi "Tanpa kategori" (produknya tidak terhapus).` : `Hapus kategori ${c}?`)) return;
+  if (!(await ask(n ? `${n} produk di dalamnya jadi "Tanpa kategori". Produknya tidak terhapus.` : "", { title: `Hapus kategori ${c}?`, ok: "Hapus", danger: true }))) return;
   if (n) {
     const { error } = await sb.from("products").update({ cat: "" }).eq("store_id", shop.id).eq("cat", c);
     if (error) return ($("#catErr").textContent = errMsg(error));
@@ -2210,7 +2210,7 @@ async function saveProd() {
   toast(isNew && stockReady ? "Produk ditambahkan. Isi stoknya di tab Stok supaya bisa dijual." : "Produk disimpan. HP kasir langsung ikut berubah.");
 }
 async function deleteProd() {
-  if (!editingPid || !confirm("Hapus produk ini? Riwayat penjualan lama tetap aman, tapi riwayat stoknya ikut terhapus.")) return;
+  if (!editingPid || !(await ask("Riwayat penjualan lama tetap aman, tapi riwayat stoknya ikut terhapus.", { title: "Hapus produk ini?", ok: "Hapus", danger: true }))) return;
   const { error } = await sb.from("products").delete().eq("id", editingPid);
   if (error) return ($("#pErr").textContent = errMsg(error));
   closeModal("mProd"); loadProducts(); toast("Produk dihapus");
@@ -2389,7 +2389,7 @@ async function saveEmp() {
 }
 async function deleteEmp() {
   const m = employees.find((x) => x.id === editingEmp); if (!m) return;
-  if (!confirm(`Hapus ${m.name}? Riwayat shift dan penjualannya tetap tersimpan. Kalau hanya berhenti sementara, lebih baik hilangkan centang "Aktif".`)) return;
+  if (!(await ask(`Riwayat shift dan penjualannya tetap tersimpan. Kalau hanya berhenti sementara, lebih baik hilangkan centang "Aktif".`, { title: `Hapus ${m.name}?`, ok: "Hapus", danger: true }))) return;
   const { error } = await sb.from("employees").delete().eq("id", m.id);
   if (error) return ($("#eErr").textContent = errMsg(error));
   closeModal("mEmp"); loadEmployees(); toast("Karyawan dihapus");
@@ -2471,7 +2471,7 @@ async function renderShifts() {
 }
 async function forceClose(id) {
   const s = shiftData.find((x) => x.id === id); if (!s) return;
-  if (!confirm(`Tutup paksa shift ${s.employee_name}? Pakai ini kalau karyawan lupa menutup shift. Kas akhir tidak tercatat.`)) return;
+  if (!(await ask("Pakai ini kalau karyawan lupa menutup shift. Kas akhir tidak tercatat.", { title: `Tutup paksa shift ${s.employee_name}?`, ok: "Tutup paksa", danger: true }))) return;
   const { error } = await sb.rpc("force_close_shift", { p_shift: id });
   if (error) return toast(errMsg(error));
   toast("Shift ditutup"); renderShifts();
@@ -2558,7 +2558,7 @@ document.addEventListener("click", async (e) => {
   else if (d.logout !== undefined) logout();
   else if (d.delfin) {
     const c = finData.cf.find((x) => x.id === d.delfin);
-    if (!c || !confirm(`Hapus catatan ${c.cat} ${rp(c.amount)}?`)) return;
+    if (!c || !(await ask("", { title: `Hapus catatan ${c.cat} ${rp(c.amount)}?`, ok: "Hapus", danger: true }))) return;
     const { error } = await sb.from("cashflow").delete().eq("id", c.id);
     if (error) return toast(errMsg(error));
     renderFinance();
@@ -2575,7 +2575,7 @@ document.addEventListener("click", async (e) => {
   }
   else if (d.unlink) {
     const dev = devices.find((x) => x.user_id === d.unlink);
-    if (!confirm(`Putuskan ${dev ? dev.device_name : "HP ini"}? HP itu tidak bisa jualan sampai disambungkan lagi pakai kode toko dan PIN kasir.`)) return;
+    if (!(await ask("HP itu tidak bisa jualan sampai disambungkan lagi pakai kode toko dan PIN kasir.", { title: `Putuskan ${dev ? dev.device_name : "HP ini"}?`, ok: "Putuskan", danger: true }))) return;
     const { error } = await sb.from("store_members").delete().eq("store_id", shop.id).eq("user_id", d.unlink);
     if (error) return toast(errMsg(error));
     toast("HP diputus"); renderSettings();
@@ -2625,7 +2625,7 @@ $("#btnSetPin").onclick = () => { $("#pinErr").textContent = ""; $("#pinIn").val
 $("#pinSave").onclick = savePin;
 $("#pinIn").addEventListener("keydown", (e) => { if (e.key === "Enter") savePin(); });
 $("#btnNewCode").onclick = async () => {
-  if (!confirm("Ganti kode toko? HP yang sudah tersambung tetap bisa jualan. Kode lama tidak bisa dipakai lagi untuk menyambungkan HP baru.")) return;
+  if (!(await ask("HP yang sudah tersambung tetap bisa jualan. Kode lama tidak bisa dipakai lagi untuk menyambungkan HP baru.", { title: "Ganti kode toko?", ok: "Ganti kode" }))) return;
   const { data, error } = await sb.rpc("regenerate_join_code", { p_store: shop.id });
   if (error) return toast(errMsg(error));
   shop.join_code = data; $("#joinCode").textContent = data; toast("Kode toko diganti");

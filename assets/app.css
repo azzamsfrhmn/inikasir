@@ -671,3 +671,7 @@ header.top .hdr-stat{margin-left:auto}
 .use-tbl th{font-size:12px;font-weight:600;color:var(--muted);padding:6px 8px;text-align:right;white-space:nowrap}
 .use-tbl td{text-align:right;white-space:nowrap}
 .use-tbl th:first-child,.use-tbl td:first-child{text-align:left;padding-left:0;white-space:normal}
+/* Popup konfirmasi (ask) di atas popup lain */
+.modal.ask{z-index:80}
+.btn.danger-solid{background:var(--bad);color:#fff;border:0}
+.btn.danger-solid:active{filter:brightness(.92)}
