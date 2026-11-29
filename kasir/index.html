@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=39">
+<link rel="stylesheet" href="../assets/app.css?v=40">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -87,6 +87,19 @@
       <div class="err" id="opErr"></div>
       <button class="btn primary block" id="opGo">Buka kasir</button>
     </form>
+  </section>
+
+  <!-- Menunggu pemilik mengisi uang awal hari ini -->
+  <section class="page" id="view-wait">
+    <div class="card auth stack" style="text-align:center">
+      <svg class="ic" viewBox="0 0 24 24" style="width:40px;height:40px;margin:0 auto;color:var(--leaf)" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <div>
+        <h2>Toko belum dibuka</h2>
+        <p class="lede">Pemilik belum mengisi uang awal hari ini. Minta pemilik membuka <b>Admin, Keuangan, Isi uang awal</b>. Halaman ini terbuka sendiri setelah diisi.</p>
+      </div>
+      <button class="btn primary block" id="waitCheck">Cek lagi</button>
+      <p class="muted" id="waitInfo" style="margin:0;font-size:13px"></p>
+    </div>
   </section>
 
   <!-- Pilih karyawan -->
@@ -282,9 +295,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=39"></script>
+<script src="../config.js?v=40"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=39"></script>
+<script src="../assets/common.js?v=40"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -312,7 +325,7 @@ const saveCache = () => local.set(K.cache, { storeId, shop, products, employees,
 
 /* ---------- Tampilan ---------- */
 function show(view) {
-  ["loading", "connect", "open", "pick", "sell", "belanja", "stok"].forEach((v) => {
+  ["loading", "connect", "open", "wait", "pick", "sell", "belanja", "stok"].forEach((v) => {
     const el = $("#view-" + v);
     el.classList.toggle("active", v === view);
     if (v === "loading") el.style.display = v === view ? "" : "none";
@@ -328,10 +341,32 @@ function setKTab(t) {
   if (t === "stok") renderStock();
   gate();
 }
+// Pemilik wajib mengisi uang awal hari ini di admin (migrasi 014) sebelum HP kasir bisa dipakai.
+// closedDay = tanggal yang menurut server belum dibuka. Kalau sinyal hilang, HP tidak dikunci.
+let closedDay = local.get("inikasir-kasir-closed", null);
+const closedToday = () => closedDay === dayKey(new Date());
+async function checkOpen() {
+  if (!sb || !storeId) return;
+  const { data, error } = await sb.rpc("is_open_today", { p_store: storeId });
+  if (error) {
+    if (!isNetworkError(error)) closedDay = null;   // fungsi belum ada (014 belum dipasang) atau error lain: jangan kunci
+  } else closedDay = data ? null : dayKey(new Date());
+  local.set("inikasir-kasir-closed", closedDay);
+  const wasWaiting = $("#view-wait").classList.contains("active");
+  if (closedToday()) { if (!wasWaiting) gate(); $("#waitInfo").textContent = "Terakhir dicek " + fmtTime(new Date()); }
+  else if (wasWaiting) { gate(); toast("Toko sudah dibuka. Selamat jualan!"); }
+}
+$("#waitCheck").addEventListener("click", async () => {
+  const b = $("#waitCheck"); b.disabled = true; b.textContent = "Mengecek...";
+  try { await checkOpen(); } finally { b.disabled = false; b.textContent = "Cek lagi"; }
+});
+setInterval(() => { if (storeId && !document.hidden) checkOpen(); }, 20000);
+
 // Toko yang punya karyawan aktif wajib buka shift dulu sebelum jualan
 function gate() {
   if (!shop) return;
-  if (employees.length && !shift) { renderPick(); show("pick"); }
+  if (closedToday()) show("wait");
+  else if (employees.length && !shift) { renderPick(); show("pick"); }
   else if (KAS_DI_HP && !employees.length && cashOn && !cashSession) { show("open"); setTimeout(() => $("#opCash").focus(), 60); }
   else show(inputOn() ? kTab : "sell");
   renderShiftBar();
@@ -473,6 +508,7 @@ async function refreshData(force) {
     else if (!isNetworkError(mt.error)) materials = null;   // tabel bahan belum ada (migrasi 012)
     saveCache();
     renderHeader(); renderCats(); renderCart();
+    await checkOpen();
     gate();
     if (kTab === "stok") renderStock();
     startLiveProducts();
@@ -758,6 +794,7 @@ function updateChange() {
   else { box.className = "change ok"; box.textContent = "Kembalian " + rp(paid - total); $("#btnFinish").disabled = false; }
 }
 function finishPay() {
+  if (closedToday()) { closeModal("mPay"); gate(); return toast("Toko belum dibuka pemilik hari ini"); }
   if (employees.length && !shift) { closeModal("mPay"); gate(); return toast("Buka shift dulu sebelum jualan"); }
   if (KAS_DI_HP && !employees.length && cashOn && !cashSession) { closeModal("mPay"); gate(); return toast("Buka kasir dulu sebelum jualan"); }
   const over = overStock();

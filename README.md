@@ -33,6 +33,7 @@ Data disimpan di [Supabase](https://supabase.com) (paket gratis cukup). Aturan a
    - `011_reset_periode.sql`: tombol **Hapus data** di menu Akun bisa memilih hari ini, bulan ini, atau tahun ini. Tidak butuh yang lain (010 tidak wajib).
    - `012_karyawan_input.sql`: karyawan mencatat **belanja** (tunai/QRIS kios) dan **menambah stok bahan** dari HP kasir (tidak bisa mengubah/menghapus), pemilik melihat **saldo tunai & rekening**, mengelola **bahan** (tab Produk → Bahan), dan mencatat **kasbon karyawan**. Sudah termasuk isi 011.
    - `013_hp_tetap.sql`: HP kasir yang login ulang **tetap memakai namanya** (tidak menambah Kasir N baru). Browser baru ditanya dulu "HP ini yang mana?".
+   - `014_uang_awal_harian.sql`: pemilik mengisi **uang awal laci & saldo rekening** tiap hari di admin (hanya pemilik yang bisa melihat angkanya). HP kasir **menunggu** sampai uang awal hari ini diisi.
 
 ### 3. Atur login
 Di **Authentication**:
