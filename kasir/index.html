@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=47">
+<link rel="stylesheet" href="../assets/app.css?v=48">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -151,6 +151,9 @@
         <div><label class="f" for="exCat">Untuk apa</label>
           <div class="chips kchips" id="exCats" role="group" aria-label="Pilih jenis belanja"></div>
           <input class="in" id="exCat" maxlength="40" placeholder="Atau tulis sendiri" style="margin-top:8px"></div>
+        <div id="exMatWrap" hidden><div class="f">Bahan yang dibeli <span class="muted" style="font-weight:400">(stok langsung bertambah)</span></div>
+          <div id="exMats" class="recipe"></div>
+          <button type="button" class="btn ghost small" id="exMatAdd" data-ic="plus">Tambah bahan</button></div>
         <div><div class="f">Bayar pakai</div>
           <div class="seg" id="exVia" style="margin:0">
             <button type="button" data-via="tunai" class="active" data-ic="cash">Uang laci</button>
@@ -296,9 +299,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=47"></script>
+<script src="../config.js?v=48"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=47"></script>
+<script src="../assets/common.js?v=48"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -557,6 +560,15 @@ async function refreshData(force) {
 
 /* ---------- Kirim penjualan ke server ---------- */
 let flushing = false;
+// tambah stok bahan; harga (p_cost) butuh migrasi 017, kalau belum ada kirim tanpa harga
+async function matAddRpc(tx) {
+  const args = { p_id: tx.id, p_material: tx.material_id, p_qty: tx.qty, p_note: tx.note, p_time: tx.time };
+  if (tx.cost) {
+    const r = await sb.rpc("material_add", { ...args, p_cost: tx.cost });
+    if (!(r.error && /PGRST202|Could not find the function/i.test((r.error.code || "") + (r.error.message || "")))) return r;
+  }
+  return sb.rpc("material_add", args);
+}
 async function flushQueue() {
   if (flushing || !queue.length || !sb) return updateBanner();
   flushing = true;
@@ -566,7 +578,7 @@ async function flushQueue() {
       if (tx.op === "expense" || tx.op === "material") {   // belanja & stok bahan masuk (migrasi 012)
         const r = tx.op === "expense"
           ? await sb.rpc("record_expense", { p_id: tx.id, p_store: tx.store_id, p_amount: tx.amount, p_cat: tx.cat, p_via: tx.via, p_note: tx.note, p_time: tx.time })
-          : await sb.rpc("material_add", { p_id: tx.id, p_material: tx.material_id, p_qty: tx.qty, p_note: tx.note, p_time: tx.time });
+          : await matAddRpc(tx);
         // bahan sudah dihapus pemilik: catatan ini tidak bisa dikirim, lepaskan supaya antrean tidak macet
         if (r.error && !/Bahan tidak ditemukan/.test(r.error.message || "")) { queueError = isNetworkError(r.error) ? "" : errMsg(r.error); break; }
         queueError = ""; queue.shift(); local.set(K.queue, queue);
@@ -684,7 +696,30 @@ function setCartOpen(open) {
 }
 
 /* ---------- Belanja ---------- */
+function exMatRow() {
+  const div = document.createElement("div");
+  div.className = "recipe-row";
+  div.innerHTML = `<select class="in" data-xm aria-label="Bahan">${materials.filter((m) => m.active !== false).map((m) => `<option value="${m.id}" data-unit="${esc(m.unit)}">${esc(m.name)}</option>`).join("")}</select>
+    <input class="in num" data-xq inputmode="decimal" placeholder="0" aria-label="Jumlah">
+    <span class="muted" data-xu>${esc((materials[0] || { unit: "" }).unit)}</span>
+    <button type="button" class="iconbtn" data-xdel aria-label="Hapus bahan ini">${ic("x")}</button>`;
+  $("#exMats").appendChild(div);
+  return div;
+}
+// pilih "Bahan baku": langsung siapkan satu baris bahan
+function syncExMats() {
+  const on = inputOn() && materials.length > 0;
+  $("#exMatWrap").hidden = !on;
+  if (on && $("#exCat").value.trim() === "Bahan baku" && !$("#exMats").children.length) exMatRow();
+}
+$("#exMatAdd").addEventListener("click", () => exMatRow().querySelector("[data-xq]").focus());
+$("#exMats").addEventListener("change", (e) => {
+  const sel = e.target.closest("[data-xm]"); if (!sel) return;
+  sel.parentElement.querySelector("[data-xu]").textContent = sel.selectedOptions[0].dataset.unit;
+});
+$("#exMats").addEventListener("click", (e) => { const b = e.target.closest("[data-xdel]"); if (b) b.parentElement.remove(); });
 function renderExp() {
+  syncExMats();
   const cur = $("#exCat").value.trim();
   $("#exCats").innerHTML = EXP_QUICK.map((c) => `<button type="button" class="chip${cur === c ? " on" : ""}" data-excat="${esc(c)}">${esc(c)}</button>`).join("");
   $$("#exVia button").forEach((b) => b.classList.toggle("active", b.dataset.via === exVia));
@@ -702,18 +737,39 @@ function renderExp() {
 }
 function submitExpense(e) {
   e.preventDefault();
-  const amount = parseNum($("#exAmt").value), cat = $("#exCat").value.trim(), note = $("#exNote").value.trim();
+  const amount = parseNum($("#exAmt").value);
+  let cat = $("#exCat").value.trim(), note = $("#exNote").value.trim();
   $("#exErr").textContent = "";
+  // bahan yang dibeli (opsional): tiap baris menambah stok bahan
+  const items = [];
+  for (const el of $$("#exMats .recipe-row")) {
+    const raw = el.querySelector("[data-xq]").value.trim(), m = materials.find((x) => x.id === el.querySelector("[data-xm]").value);
+    if (!m || raw === "") continue;
+    const qty = parseQty(raw);
+    if (!(qty > 0) || qty > 1000000) { $("#exErr").textContent = `Jumlah ${m.name} tidak valid. Contoh: 2 atau 1,5.`; return el.querySelector("[data-xq]").focus(); }
+    items.push({ m, qty });
+  }
   if (!amount) { $("#exErr").textContent = "Isi nominal belanja."; return $("#exAmt").focus(); }
+  if (!cat && items.length) cat = "Bahan baku";
   if (!cat) { $("#exErr").textContent = "Pilih atau tulis untuk apa belanjanya."; return $("#exCat").focus(); }
-  if (!confirm(`Simpan belanja "${cat}" ${rp(amount)} pakai ${exVia === "tunai" ? "uang laci" : "QRIS kios"}?\nSetelah disimpan tidak bisa diubah.`)) return;
-  const ex = { op: "expense", id: uuid(), store_id: storeId, amount, cat, via: exVia, note, time: new Date().toISOString() };
-  queue.push(ex); local.set(K.queue, queue); renderShiftBar();
+  const itemText = items.map((x) => `${x.m.name} ${fmtQty(x.qty)} ${x.m.unit}`).join(", ");
+  if (!note && itemText) note = itemText.slice(0, 120);
+  if (!confirm(`Simpan belanja "${cat}" ${rp(amount)} pakai ${exVia === "tunai" ? "uang laci" : "QRIS kios"}?${itemText ? `\nStok bertambah: ${itemText}` : ""}\nSetelah disimpan tidak bisa diubah.`)) return;
+  const time = new Date().toISOString();
+  const ex = { op: "expense", id: uuid(), store_id: storeId, amount, cat, via: exVia, note, time };
+  queue.push(ex);
+  // harga hanya dicatat kalau belanja ini untuk satu bahan saja (supaya harga per kg/pcs benar)
+  items.forEach((x) => {
+    queue.push({ op: "material", id: uuid(), store_id: storeId, material_id: x.m.id, qty: x.qty, note: `Belanja ${rp(amount)}`, time, cost: items.length === 1 ? amount : null });
+    x.m.stock = Math.round((x.m.stock + x.qty) * 100) / 100;
+  });
+  local.set(K.queue, queue); renderShiftBar();
+  if (items.length) { saveCache(); renderStokDot(); }
   const week = Date.now() - 7 * 864e5;
   expLog = [{ id: ex.id, amount, cat, via: exVia, note, time: ex.time }, ...expLog].filter((x) => new Date(x.time) > week).slice(0, 200);
   local.set(K.exp, expLog);
-  $("#exAmt").value = ""; $("#exCat").value = ""; $("#exNote").value = ""; exVia = "tunai";
-  renderExp(); updateBanner(); toast(`Belanja ${rp(amount)} tercatat`);
+  $("#exAmt").value = ""; $("#exCat").value = ""; $("#exNote").value = ""; exVia = "tunai"; $("#exMats").innerHTML = "";
+  renderExp(); updateBanner(); toast(items.length ? `Belanja ${rp(amount)} tercatat, stok bahan bertambah` : `Belanja ${rp(amount)} tercatat`);
   flushQueue();
 }
 
