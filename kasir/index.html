@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=51">
+<link rel="stylesheet" href="../assets/app.css?v=52">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -95,8 +95,8 @@
     <div class="card auth stack" style="text-align:center">
       <svg class="ic" viewBox="0 0 24 24" style="width:40px;height:40px;margin:0 auto;color:var(--leaf)" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
       <div>
-        <h2>Toko belum dibuka</h2>
-        <p class="lede">Pemilik belum mengisi uang awal hari ini. Minta pemilik membuka <b>Admin, Keuangan, Isi uang awal</b>. Halaman ini terbuka sendiri setelah diisi.</p>
+        <h2 id="waitTitle">Toko belum dibuka</h2>
+        <p class="lede" id="waitText">Pemilik belum mengisi uang awal hari ini. Minta pemilik membuka <b>Admin, Keuangan, Isi uang awal</b>. Halaman ini terbuka sendiri setelah diisi.</p>
       </div>
       <button class="btn primary block" id="waitCheck">Cek lagi</button>
       <p class="muted" id="waitInfo" style="margin:0;font-size:13px"></p>
@@ -299,9 +299,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=51"></script>
+<script src="../config.js?v=52"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=51"></script>
+<script src="../assets/common.js?v=52"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -351,17 +351,43 @@ function setKTab(t) {
 // closedDay = tanggal yang menurut server belum dibuka. Kalau sinyal hilang, HP tidak dikunci.
 let closedDay = local.get("inikasir-kasir-closed", null);
 const closedToday = () => closedDay === dayKey(new Date());
+// closedWhy: "belum" = uang awal belum diisi, "tutup" = toko sudah ditutup hari ini (migrasi 018)
+let closedWhy = local.get("inikasir-kasir-closedwhy", "belum");
+const isMissingFn = (e) => /PGRST202|Could not find the function/i.test((e.code || "") + (e.message || ""));
 async function checkOpen() {
   if (!sb || !storeId) return;
-  const { data, error } = await sb.rpc("is_open_today", { p_store: storeId });
-  if (error) {
-    if (!isNetworkError(error)) closedDay = null;   // fungsi belum ada (014 belum dipasang) atau error lain: jangan kunci
-  } else closedDay = data ? null : dayKey(new Date());
-  local.set("inikasir-kasir-closed", closedDay);
+  let { data, error } = await sb.rpc("store_status", { p_store: storeId });
+  if (!error) { closedWhy = data.status === "tutup" ? "tutup" : "belum"; closedDay = data.status === "buka" ? null : dayKey(new Date()); }
+  else if (isMissingFn(error)) {   // 018 belum dipasang: cek cara lama
+    ({ data, error } = await sb.rpc("is_open_today", { p_store: storeId }));
+    if (!error) { closedWhy = "belum"; closedDay = data ? null : dayKey(new Date()); }
+  }
+  if (error && !isNetworkError(error)) closedDay = null;   // fungsi belum ada (014) atau error lain: jangan kunci
+  local.set("inikasir-kasir-closed", closedDay); local.set("inikasir-kasir-closedwhy", closedWhy);
+  renderWait();
   const wasWaiting = $("#view-wait").classList.contains("active");
   if (closedToday()) { if (!wasWaiting) gate(); $("#waitInfo").textContent = "Terakhir dicek " + fmtTime(new Date()); }
   else if (wasWaiting) { gate(); toast("Toko sudah dibuka. Selamat jualan!"); }
 }
+function renderWait() {
+  const tutup = closedWhy === "tutup";
+  $("#waitTitle").textContent = tutup ? "Toko sudah tutup" : "Toko belum dibuka";
+  $("#waitText").innerHTML = tutup
+    ? "Jualan hari ini sudah selesai. Terima kasih! Besok HP ini terbuka lagi setelah pemilik mengisi uang awal."
+    : "Pemilik belum mengisi uang awal hari ini. Minta pemilik membuka <b>Admin, Keuangan, Isi uang awal</b>. Halaman ini terbuka sendiri setelah diisi.";
+}
+// Tutup toko dari HP kasir (migrasi 018)
+async function closeStore() {
+  if (queue.length) { flushQueue(); return toast("Masih ada catatan yang belum terkirim. Tunggu sinyal lalu coba lagi."); }
+  if (cart.length) return toast("Masih ada pesanan di keranjang. Selesaikan atau kosongkan dulu.");
+  if (!(await ask("HP kasir tidak bisa dipakai jualan lagi hari ini, dan laporan hari ini muncul di admin.", { title: "Tutup toko hari ini?", ok: "Tutup toko" }))) return;
+  const { error } = await sb.rpc("close_today", { p_store: storeId });
+  if (error) return toast(isNetworkError(error) ? "Tidak ada sinyal. Coba lagi sebentar." : errMsg(error));
+  closedWhy = "tutup"; closedDay = dayKey(new Date());
+  local.set("inikasir-kasir-closed", closedDay); local.set("inikasir-kasir-closedwhy", closedWhy);
+  renderWait(); gate(); toast("Toko ditutup. Terima kasih!");
+}
+$("#kasBox").addEventListener("click", (e) => { if (e.target.closest("#btnCloseStore")) closeStore(); });
 $("#waitCheck").addEventListener("click", async () => {
   const b = $("#waitCheck"); b.disabled = true; b.textContent = "Mengecek...";
   try { await checkOpen(); } finally { b.disabled = false; b.textContent = "Cek lagi"; }
@@ -371,7 +397,7 @@ setInterval(() => { if (storeId && !document.hidden) { checkOpen(); loadTodayCas
 // Toko yang punya karyawan aktif wajib buka shift dulu sebelum jualan
 function gate() {
   if (!shop) return;
-  if (closedToday()) show("wait");
+  if (closedToday()) { renderWait(); show("wait"); }
   else if (employees.length && !shift) { renderPick(); show("pick"); }
   else if (KAS_DI_HP && !employees.length && cashOn && !cashSession) { show("open"); setTimeout(() => $("#opCash").focus(), 60); }
   else show(inputOn() ? kTab : "sell");
@@ -396,7 +422,8 @@ function renderKasBox() {
   if (!ok) { box.innerHTML = ""; return; }
   const p = pendingCash();
   box.innerHTML = `<div><span>${ic("cash")}Uang di laci</span><b class="num">${rp(todayCash.cash + p.cash)}</b></div>
-    <div><span>${ic("qr")}Di rekening</span><b class="num">${rp(todayCash.bank + p.bank)}</b></div>`;
+    <div><span>${ic("qr")}Di rekening</span><b class="num">${rp(todayCash.bank + p.bank)}</b></div>
+    <div class="kas-close"><span>Selesai jualan hari ini?</span><button type="button" class="btn ghost small" id="btnCloseStore">Tutup toko</button></div>`;
 }
 // Uang di laci & rekening hari ini (migrasi 015). Angka server + catatan yang belum terkirim.
 let todayCash = local.get("inikasir-kasir-kas", null);

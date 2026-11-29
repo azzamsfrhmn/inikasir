@@ -678,3 +678,11 @@ header.top .hdr-stat{margin-left:auto}
 /* Pilihan cara bayar: yang dipilih jelas (hijau penuh) */
 .seg.pick button.active{background:var(--leaf);color:#fff;box-shadow:0 1px 3px rgba(18,23,20,.18)}
 .seg.pick button.active .ic{color:#fff}
+.kasbox .kas-close{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;border-left:0!important;border-top:1px solid var(--line);padding:6px 8px 6px 14px}
+.kasbox .kas-close span{font-size:13px}
+/* Tutup toko (admin, Kas hari ini) */
+.store-close,.store-closed{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:10px 12px;border-radius:var(--r-sm);font-size:14px}
+.store-close{background:var(--sunk)}
+.store-closed{background:var(--leaf-soft);color:var(--leaf-ink)}
+.store-closed span{display:flex;align-items:center;gap:6px}
+.store-close .btn,.store-closed .btn{flex:none}

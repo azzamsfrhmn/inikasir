@@ -37,6 +37,7 @@ Data disimpan di [Supabase](https://supabase.com) (paket gratis cukup). Aturan a
    - `015_kas_di_kasir.sql`: HP kasir melihat **uang di laci & di rekening hari ini** (total saja, sama dengan kartu Kas hari ini di admin).
    - `016_resep_bahan.sql`: **produk terhubung dengan bahan** (resep). Atur di Admin, Produk, ubah produk, bagian "Bahan yang dipakai". Setiap penjualan mengurangi stok bahan otomatis; batal transaksi mengembalikannya.
    - `017_harga_bahan.sql`: belanja bahan di HP kasir **sekaligus menambah stok bahan**, dan harga belinya tercatat. Admin melihat **harga terakhir per kg/pcs** tiap bahan.
+   - `018_tutup_toko.sql`: **Tutup toko** di akhir hari (dari admin Keuangan atau HP kasir). Setelah tutup HP kasir terkunci sampai besok dan **data hari ini baru muncul di Laporan**. Pemilik bisa Buka lagi.
 
 ### 3. Atur login
 Di **Authentication**:
