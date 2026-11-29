@@ -1,7 +1,7 @@
 {
-  "version": "1.24",
+  "version": "1.25",
   "date": "2026-11-30",
   "notes": [
-    "HP kasir menampilkan uang di laci dan di rekening hari ini di atas halaman jualan"
+    "Tampilan uang di laci & rekening di HP kasir dirapikan: kotak sejajar dengan tab"
   ]
 }

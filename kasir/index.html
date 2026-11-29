@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=41">
+<link rel="stylesheet" href="../assets/app.css?v=42">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -39,6 +39,7 @@
   <button data-ktab="belanja" data-ic="wallet">Belanja</button>
   <button data-ktab="stok" data-ic="box">Stok<span class="kdot" id="kStokDot" hidden></span></button>
 </nav>
+<div class="kasbox" id="kasBox" hidden></div>
 <div class="banner" id="syncBanner"></div>
 
 <main>
@@ -295,9 +296,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=41"></script>
+<script src="../config.js?v=42"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=41"></script>
+<script src="../assets/common.js?v=42"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -332,6 +333,7 @@ function show(view) {
   });
   $("#kTabs").hidden = !["sell", "belanja", "stok"].includes(view) || !inputOn();
   $("#shiftBar").hidden = !["sell", "belanja", "stok", "pick"].includes(view);
+  $("#kasBox").hidden = !["sell", "belanja", "stok"].includes(view);
   $$("#kTabs button").forEach((b) => { b.classList.toggle("active", b.dataset.ktab === view); b.setAttribute("aria-current", b.dataset.ktab === view ? "page" : "false"); });
   $("#cartBar").classList.toggle("hide", view !== "sell" || !cart.length);
 }
@@ -380,12 +382,18 @@ function renderShiftBar() {
   } else if (KAS_DI_HP && cashOn && cashSession && !employees.length) {
     $("#shiftBar").innerHTML = `<span>Kasir buka sejak <b>${fmtTime(cashSession.opened_at)}</b></span>
       <button class="btn ghost small" id="btnCloseCash" style="border-color:var(--leaf);color:var(--leaf)">Tutup kasir</button>`;
-  } else if (todayCash && todayCash.day === dayKey(new Date())) {
-    const p = pendingCash();
-    $("#shiftBar").innerHTML = `<div class="kas-strip">
-      <div><span>Uang di laci</span><b class="num">${rp(todayCash.cash + p.cash)}</b></div>
-      <div><span>Di rekening</span><b class="num">${rp(todayCash.bank + p.bank)}</b></div></div>`;
   } else $("#shiftBar").innerHTML = "";
+  renderKasBox();
+}
+// Uang di laci & rekening hari ini, kotak sejajar dengan tab Jualan/Belanja/Stok
+function renderKasBox() {
+  const box = $("#kasBox");
+  const ok = todayCash && todayCash.day === dayKey(new Date());
+  box.classList.toggle("off", !ok);
+  if (!ok) { box.innerHTML = ""; return; }
+  const p = pendingCash();
+  box.innerHTML = `<div><span>${ic("cash")}Uang di laci</span><b class="num">${rp(todayCash.cash + p.cash)}</b></div>
+    <div><span>${ic("qr")}Di rekening</span><b class="num">${rp(todayCash.bank + p.bank)}</b></div>`;
 }
 // Uang di laci & rekening hari ini (migrasi 015). Angka server + catatan yang belum terkirim.
 let todayCash = local.get("inikasir-kasir-kas", null);
