@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=35">
+<link rel="stylesheet" href="../assets/app.css?v=36">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -54,7 +54,7 @@
         <h1>Sambungkan HP ini, <em>langsung jualan.</em></h1>
         <p>Cukup sekali. Setelah tersambung, HP ini jadi kasir toko dan tetap bisa mencatat penjualan walau sinyal hilang.</p>
       </div>
-      <ol class="authx-steps"><li><div><b>Minta kode toko &amp; PIN</b><span>Pemilik melihatnya di Admin, menu Akun.</span></div></li><li><div><b>Isi di form ini</b><span>Cukup kode toko dan PIN. HP diberi nama Kasir 1, Kasir 2, dst.</span></div></li><li><div><b>Pasang di layar utama</b><span>Ikon IniKasir muncul seperti aplikasi biasa.</span></div></li></ol>
+      <ol class="authx-steps"><li><div><b>Minta kode toko &amp; PIN</b><span>Pemilik melihatnya di Admin, menu Akun.</span></div></li><li><div><b>Isi di form ini</b><span>Cukup kode toko dan PIN. HP yang sama tetap memakai namanya.</span></div></li><li><div><b>Pasang di layar utama</b><span>Ikon IniKasir muncul seperti aplikasi biasa.</span></div></li></ol>
       <small class="authx-foot">© 2026 IniKasir · Kasir simpel untuk gerobak &amp; warung</small>
     </aside>
     <div class="authx-main">
@@ -66,6 +66,7 @@
       <div><label class="f" for="cCode">Kode toko</label><input class="in" id="cCode" maxlength="6" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;font-size:20px;font-weight:700;letter-spacing:.1em" required></div>
       <div><label class="f" for="cPin">PIN kasir</label><input class="in pin-mask" id="cPin" type="text" inputmode="numeric" autocomplete="off" maxlength="6" required></div>
       <div class="err" id="cErr"></div>
+      <div id="cChoose" class="stack" hidden></div>
       <button class="btn primary block" id="cSubmit">Sambungkan</button>
     </form>
     <div class="tip"><svg class="ic" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><p id="installHint" style="margin:0"></p></div>
@@ -281,13 +282,13 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=35"></script>
+<script src="../config.js?v=36"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=35"></script>
+<script src="../assets/common.js?v=36"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
-  code: "inikasir-kasir-code", exp: "inikasir-kasir-belanja" };
+  code: "inikasir-kasir-code", exp: "inikasir-kasir-belanja", device: "inikasir-kasir-device" };
 let sb = null;
 let storeId = local.get(K.store, null);
 let shop = null, products = [];
@@ -299,6 +300,7 @@ let devName = "";                      // nama HP ini di toko (Kasir 1, Gerobak 
 let employees = [];                    // karyawan aktif (kosong = toko tanpa sistem shift)
 let shift = local.get(K.shift, null);  // shift yang sedang berjalan di HP ini
 let cashOn = false;                    // fitur kas harian aktif (migrasi 005 sudah dipasang)
+const KAS_DI_HP = false;              // kas awal/akhir tidak lagi diisi penjaga; saldo awal diatur pemilik di admin
 let cashSession = local.get(K.cash, null);  // kasir yang sedang dibuka di HP ini {id, opened_at, opening_cash}
 let materials = null;                  // stok bahan; null = fitur belum dipasang (migrasi 012)
 let kTab = "sell";                     // tab yang dibuka: sell (Jualan), belanja, stok
@@ -330,7 +332,7 @@ function setKTab(t) {
 function gate() {
   if (!shop) return;
   if (employees.length && !shift) { renderPick(); show("pick"); }
-  else if (!employees.length && cashOn && !cashSession) { show("open"); setTimeout(() => $("#opCash").focus(), 60); }
+  else if (KAS_DI_HP && !employees.length && cashOn && !cashSession) { show("open"); setTimeout(() => $("#opCash").focus(), 60); }
   else show(inputOn() ? kTab : "sell");
   renderShiftBar();
   renderStokDot();
@@ -339,7 +341,7 @@ function renderShiftBar() {
   if (shift) {
     $("#shiftBar").innerHTML = `<span>Shift <b>${esc(shift.employee_name)}</b> sejak ${fmtTime(shift.opened_at)}</span>
       <button class="btn ghost small" id="btnShiftMenu" style="border-color:var(--leaf);color:var(--leaf)">Menu shift</button>`;
-  } else if (cashOn && cashSession && !employees.length) {
+  } else if (KAS_DI_HP && cashOn && cashSession && !employees.length) {
     $("#shiftBar").innerHTML = `<span>Kasir buka sejak <b>${fmtTime(cashSession.opened_at)}</b></span>
       <button class="btn ghost small" id="btnCloseCash" style="border-color:var(--leaf);color:var(--leaf)">Tutup kasir</button>`;
   } else $("#shiftBar").innerHTML = "";
@@ -362,7 +364,15 @@ function updateBanner() {
 /* ---------- Sambungkan HP ---------- */
 // Kode toko diingat di HP ini (tetap ada walau HP diputus), jadi sambung ulang cukup isi PIN.
 // Nama HP tidak diisi penjaga: server memberi "Kasir 1", "Kasir 2", ... dan pemilik bisa menggantinya di admin.
+// Kunci HP ini: tetap ada walau HP diputus, supaya sambung ulang memakai nama HP yang lama.
+function deviceKey() {
+  let k = local.get(K.device, "");
+  if (!k) { k = uuid(); local.set(K.device, k); }
+  return k;
+}
+let joinPick = null;   // { p_take } atau { p_new } setelah penjaga memilih HP yang mana
 function showConnect(msg) {
+  joinPick = null; $("#cChoose").hidden = true; $("#cSubmit").hidden = false;
   show("connect");
   $("#cErr").textContent = msg || "";
   const code = local.get(K.code, "");
@@ -379,8 +389,13 @@ $("#connectForm").addEventListener("submit", async (e) => {
       const r = await sb.auth.signInAnonymously();
       if (r.error) throw r.error;
     }
-    const args = { p_code: $("#cCode").value.trim(), p_pin: $("#cPin").value.trim(), p_device: "" };
+    const args = { p_code: $("#cCode").value.trim(), p_pin: $("#cPin").value.trim(), p_device: "", p_key: deviceKey(), ...(joinPick || {}) };
     let { data, error } = await sb.rpc("join_store", args);
+    // server belum dipasang migrasi 013: sambung cara lama
+    if (error && /PGRST202|Could not find the function/i.test((error.code || "") + (error.message || ""))) {
+      delete args.p_key; delete args.p_take; delete args.p_new;
+      ({ data, error } = await sb.rpc("join_store", args));
+    }
     // Sesi HP basi (akun anonimnya sudah tidak ada di server): buat sesi baru lalu coba sekali lagi
     if (error && /foreign key|JWT|token|not found|invalid claim/i.test(error.message || "")) {
       await sb.auth.signOut().catch(() => {});
@@ -389,6 +404,8 @@ $("#connectForm").addEventListener("submit", async (e) => {
       ({ data, error } = await sb.rpc("join_store", args));
     }
     if (error) throw error;
+    if (!data.ok && data.choose) { showChoose(data.choose); return; }
+    joinPick = null; $("#cChoose").hidden = true; $("#cSubmit").hidden = false;
     if (!data.ok) { $("#cErr").textContent = data.error; return; }
     storeId = data.store_id; local.set(K.store, storeId);
     local.set(K.code, args.p_code.toUpperCase());
@@ -403,6 +420,25 @@ $("#connectForm").addEventListener("submit", async (e) => {
     btn.disabled = false; btn.textContent = "Sambungkan";
   }
 });
+
+// Toko sudah punya HP kasir dan HP ini belum dikenali: tanya dulu supaya tidak jadi "Kasir N" baru
+function showChoose(list) {
+  const ago = (t) => (t ? "aktif " + new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) + ", " + fmtTime(t) : "belum pernah aktif");
+  $("#cChoose").innerHTML = `<p class="lede" style="margin:0"><b>HP ini yang mana?</b> Pilih namanya kalau HP ini pernah tersambung sebelumnya.</p>
+    ${list.map((d) => `<button type="button" class="btn block" data-take="${esc(d.id)}" style="justify-content:space-between"><span>${esc(d.name)}</span><small class="muted">${ago(d.last_seen)}</small></button>`).join("")}
+    <button type="button" class="btn ghost block" data-new="1">Ini HP baru</button>`;
+  $("#cChoose").hidden = false; $("#cSubmit").hidden = true;
+}
+$("#cChoose").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-take],[data-new]"); if (!b) return;
+  joinPick = b.dataset.take ? { p_take: b.dataset.take } : { p_new: true };
+  $("#connectForm").requestSubmit();
+});
+// kode/PIN diubah: kembali ke tombol Sambungkan biasa
+["#cCode", "#cPin"].forEach((id) => $(id).addEventListener("input", () => {
+  if ($("#cChoose").hidden) return;
+  joinPick = null; $("#cChoose").hidden = true; $("#cSubmit").hidden = false;
+}));
 
 /* ---------- Data toko & produk ---------- */
 let lastRefresh = 0;
@@ -723,7 +759,7 @@ function updateChange() {
 }
 function finishPay() {
   if (employees.length && !shift) { closeModal("mPay"); gate(); return toast("Buka shift dulu sebelum jualan"); }
-  if (!employees.length && cashOn && !cashSession) { closeModal("mPay"); gate(); return toast("Buka kasir dulu sebelum jualan"); }
+  if (KAS_DI_HP && !employees.length && cashOn && !cashSession) { closeModal("mPay"); gate(); return toast("Buka kasir dulu sebelum jualan"); }
   const over = overStock();
   if (over.length) { closeModal("mPay"); setCartOpen(true); return toast(stockMsg(over[0].name, stockLeft(over[0].pid))); }
   const total = cartTotal();
