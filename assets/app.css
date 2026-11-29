@@ -659,3 +659,7 @@ header.top .hdr-stat{margin-left:auto}
 .recipe:empty{display:none}
 .recipe-row{display:grid;grid-template-columns:minmax(0,1fr) 84px auto 44px;gap:8px;align-items:center}
 .recipe-row [data-ru]{font-size:14px;min-width:36px}
+.recipe-pick{display:flex;flex-direction:column;gap:8px;min-width:0}
+.recipe-new{display:flex;flex-direction:column;gap:8px}
+.recipe-row{align-items:start}
+.recipe-row [data-ru]{padding-top:14px}

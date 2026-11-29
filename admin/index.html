@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=44">
+<link rel="stylesheet" href="../assets/app.css?v=45">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -654,9 +654,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=44"></script>
+<script src="../config.js?v=45"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=44"></script>
+<script src="../assets/common.js?v=45"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -2038,40 +2038,63 @@ function parseQty3(v) {
   return v !== "" && isFinite(n) ? Math.round(n * 1000) / 1000 : NaN;
 }
 function recipeRow(mid = "", qty = "") {
-  const opts = materials.map((m) => `<option value="${m.id}" data-unit="${esc(m.unit)}"${m.id === mid ? " selected" : ""}>${esc(m.name)}</option>`).join("");
-  const unit = (materials.find((m) => m.id === mid) || materials[0] || { unit: "" }).unit;
+  const isNew = mid === "__new" || !materials.length;
+  const opts = materials.map((m) => `<option value="${m.id}" data-unit="${esc(m.unit)}"${m.id === mid ? " selected" : ""}>${esc(m.name)}</option>`).join("")
+    + `<option value="__new"${isNew ? " selected" : ""}>+ Bahan baru...</option>`;
+  const unit = isNew ? "kg" : (materials.find((m) => m.id === mid) || materials[0]).unit;
   const div = document.createElement("div");
   div.className = "recipe-row";
-  div.innerHTML = `<select class="in" data-rm aria-label="Bahan">${opts}</select>
+  div.innerHTML = `<div class="recipe-pick">
+      <select class="in" data-rm aria-label="Bahan"${materials.length ? "" : " hidden"}>${opts}</select>
+      <div class="recipe-new" data-rnewwrap${isNew ? "" : " hidden"}>
+        <input class="in" data-rnew maxlength="60" placeholder="Nama bahan baru" aria-label="Nama bahan baru">
+        <select class="in" data-runit aria-label="Satuan">${MAT_UNITS.map((u) => `<option${u === "kg" ? " selected" : ""}>${u}</option>`).join("")}</select>
+      </div></div>
     <input class="in num" data-rq inputmode="decimal" placeholder="0" aria-label="Jumlah" value="${qty === "" ? "" : String(qty).replace(".", ",")}">
     <span class="muted" data-ru>${esc(unit)}</span>
     <button type="button" class="iconbtn" data-rdel aria-label="Hapus bahan ini">${ic("x")}</button>`;
   $("#pRecipe").appendChild(div);
+  return div;
 }
 async function loadRecipe(pid) {
   $("#pRecipe").innerHTML = "";
   $("#pRecipeWrap").hidden = true; recipeReady = false;
   if (!matReady) return;
-  if (!materials.length) {
-    $("#pRecipeWrap").hidden = false; $("#pRecipeAdd").hidden = true;
-    $("#pRecipeHint").textContent = "Belum ada bahan. Tambahkan dulu di tab Bahan, lalu atur di sini.";
-    return;
-  }
   const r = pid ? await sb.from("product_materials").select("material_id,qty").eq("product_id", pid)
     : await sb.from("product_materials").select("material_id").limit(1);
   if (r.error) return;   // migrasi 016 belum dipasang
   recipeReady = true;
-  $("#pRecipeWrap").hidden = false; $("#pRecipeAdd").hidden = false;
-  $("#pRecipeHint").textContent = "Setiap produk ini terjual, stok bahan berkurang otomatis. Batal transaksi mengembalikannya.";
+  $("#pRecipeWrap").hidden = false;
+  $("#pRecipeHint").textContent = materials.length
+    ? "Setiap produk ini terjual, stok bahan berkurang otomatis. Batal transaksi mengembalikannya. Bahan belum ada? Pilih + Bahan baru."
+    : "Belum ada bahan. Ketuk Tambah bahan, tulis nama bahannya, pilih satuan, lalu isi jumlah per 1 produk.";
   if (pid) r.data.forEach((x) => recipeRow(x.material_id, +x.qty));
 }
 async function saveRecipe(id) {
   const rows = {};
   for (const el of $$("#pRecipe .recipe-row")) {
-    const mid = el.querySelector("[data-rm]").value, raw = el.querySelector("[data-rq]").value.trim();
-    if (!mid || raw === "") continue;
+    let mid = el.querySelector("[data-rm]").value;
+    const raw = el.querySelector("[data-rq]").value.trim();
+    const isNew = mid === "__new", newName = el.querySelector("[data-rnew]").value.trim();
+    if (isNew && !newName && raw === "") continue;          // baris kosong: abaikan
+    if (isNew && !newName) return { message: "Tulis nama bahan baru." };
+    const label = isNew ? newName : el.querySelector("[data-rm]").selectedOptions[0].textContent;
+    if (raw === "") return { message: `Isi jumlah ${label} per 1 produk. Contoh: 0,05 atau 1.` };
     const q = parseQty3(raw);
-    if (!(q > 0)) return { message: "Jumlah bahan harus lebih dari 0. Contoh: 0,05 atau 1." };
+    if (!(q > 0)) return { message: `Jumlah ${label} harus lebih dari 0. Contoh: 0,05 atau 1.` };
+    if (isNew) {
+      // nama sudah ada: pakai bahan itu, bukan bikin dobel
+      const same = materials.find((m) => m.name.toLowerCase() === newName.toLowerCase());
+      if (same) mid = same.id;
+      else {
+        const ins = await sb.from("materials").insert({ store_id: shop.id, name: newName, unit: el.querySelector("[data-runit]").value }).select("*").single();
+        if (ins.error) return ins.error;
+        materials.push({ ...ins.data, stock: +ins.data.stock, min_stock: +ins.data.min_stock });
+        mid = ins.data.id;
+      }
+      el.querySelector("[data-rm]").insertAdjacentHTML("afterbegin", `<option value="${mid}">${esc(newName)}</option>`);
+      el.querySelector("[data-rm]").value = mid; el.querySelector("[data-rnewwrap]").hidden = true; el.querySelector("[data-rm]").hidden = false;
+    }
     rows[mid] = (rows[mid] || 0) + q;
   }
   const del = await sb.from("product_materials").delete().eq("product_id", id);
@@ -2081,12 +2104,20 @@ async function saveRecipe(id) {
   const ins = await sb.from("product_materials").insert(list);
   return ins.error || null;
 }
-$("#pRecipeAdd").addEventListener("click", () => { recipeRow(); const r = $$("#pRecipe [data-rq]"); r[r.length - 1].focus(); });
-$("#pRecipe").addEventListener("change", (e) => {
-  const sel = e.target.closest("[data-rm]"); if (!sel) return;
-  sel.parentElement.querySelector("[data-ru]").textContent = sel.selectedOptions[0] ? sel.selectedOptions[0].dataset.unit : "";
+$("#pRecipeAdd").addEventListener("click", () => {
+  const row = recipeRow();
+  (materials.length ? row.querySelector("[data-rm]") : row.querySelector("[data-rnew]")).focus();
 });
-$("#pRecipe").addEventListener("click", (e) => { const b = e.target.closest("[data-rdel]"); if (b) b.parentElement.remove(); });
+$("#pRecipe").addEventListener("change", (e) => {
+  const row = e.target.closest(".recipe-row"); if (!row) return;
+  const sel = row.querySelector("[data-rm]"), isNew = sel.value === "__new";
+  if (e.target === sel) {
+    row.querySelector("[data-rnewwrap]").hidden = !isNew;
+    if (isNew) row.querySelector("[data-rnew]").focus();
+  }
+  row.querySelector("[data-ru]").textContent = isNew ? row.querySelector("[data-runit]").value : (sel.selectedOptions[0].dataset.unit || "");
+});
+$("#pRecipe").addEventListener("click", (e) => { const b = e.target.closest("[data-rdel]"); if (b) b.closest(".recipe-row").remove(); });
 
 function updateMargin() { $("#pMargin").textContent = marginText(parseNum($("#pPrice").value), parseNum($("#pCost").value)); }
 async function saveProd() {
