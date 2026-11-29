@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=52">
+<link rel="stylesheet" href="../assets/app.css?v=53">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -37,7 +37,7 @@
 <nav class="ktabs" id="kTabs" hidden aria-label="Menu kasir">
   <button data-ktab="sell" class="active" data-ic="receipt">Jualan</button>
   <button data-ktab="belanja" data-ic="wallet">Belanja</button>
-  <button data-ktab="stok" data-ic="box">Stok<span class="kdot" id="kStokDot" hidden></span></button>
+  <button data-ktab="stok" data-ic="box" hidden>Stok<span class="kdot" id="kStokDot" hidden></span></button>
 </nav>
 <div class="kasbox" id="kasBox" hidden></div>
 <div class="banner" id="syncBanner"></div>
@@ -299,9 +299,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=52"></script>
+<script src="../config.js?v=53"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=52"></script>
+<script src="../assets/common.js?v=53"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -320,7 +320,7 @@ let cashOn = false;                    // fitur kas harian aktif (migrasi 005 su
 const KAS_DI_HP = false;              // kas awal/akhir tidak lagi diisi penjaga; saldo awal diatur pemilik di admin
 let cashSession = local.get(K.cash, null);  // kasir yang sedang dibuka di HP ini {id, opened_at, opening_cash}
 let materials = null;                  // stok bahan; null = fitur belum dipasang (migrasi 012)
-let kTab = "sell";                     // tab yang dibuka: sell (Jualan), belanja, stok
+let kTab = "sell";                     // tab yang dibuka: sell (Jualan), belanja (tab Stok disembunyikan: stok bahan bertambah lewat belanja)
 let expLog = local.get(K.exp, []);     // belanja yang dicatat dari HP ini (untuk ditampilkan; kasir tidak bisa membaca keuangan)
 let exVia = "tunai", matSel = null;
 const EXP_QUICK = ["Bahan baku", "Es batu", "Gas / bahan bakar", "Kemasan / plastik", "Lainnya"];
