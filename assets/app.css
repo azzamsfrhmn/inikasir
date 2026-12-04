@@ -655,6 +655,8 @@ header.top .hdr-stat{margin-left:auto}
 .bal .tot{grid-column:1/-1;background:var(--leaf-soft)}
 .bal .tot span,.bal .tot b{color:var(--leaf-ink)}
 @media (min-width:640px){.bal{grid-template-columns:1fr 1fr 1fr}.bal .tot{grid-column:auto}}
+.bal .app{grid-column:1/-1;background:var(--lain-soft)}
+.bal .app span,.bal .app b{color:var(--lain)}
 .danger-text{color:var(--bad)}
 #prodTabs .kdot,#stokTabs .kdot{display:inline-block;margin-left:4px}
 /* Uang di laci & rekening hari ini di HP kasir: kotak selebar tab */

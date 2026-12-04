@@ -1,7 +1,7 @@
 {
-  "version": "1.62",
+  "version": "1.63",
   "date": "2026-12-05",
   "notes": [
-    "Tombol metode bayar baru (GrabFood dll.) langsung muncul saat layar Pembayaran dibuka di HP kasir"
+    "Kartu Kas hari ini di Keuangan menampilkan penjualan lewat aplikasi (GrabFood dll.) yang belum cair"
   ]
 }
