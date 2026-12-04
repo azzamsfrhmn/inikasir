@@ -80,10 +80,8 @@ const Thermal = (() => {
     const o = receiptOpts(shop), W = o.paper === "80" ? 48 : 32, hr = "-".repeat(W), p = new Buf();
     p.raw(0x1b, 0x40).align("c");
     if (o.logo) { try { p.raw(await raster(o.logo, o.paper === "80" ? 384 : 256)).line(); } catch (e) { /* logo gagal dibaca: lewati */ } }
-    // nama toko: huruf besar (2x lebar & tinggi) kalau muat dalam 2 baris, kalau tidak cukup tebal
-    const big = wrap(shop.name, W / 2);
-    if (big.length <= 2) { p.bold(1).raw(0x1d, 0x21, 0x11); big.forEach((l) => p.line(l)); p.raw(0x1d, 0x21, 0).bold(0); }
-    else { p.bold(1); wrap(shop.name, W).forEach((l) => p.line(l)); p.bold(0); }
+    // nama toko: ukuran biasa, tebal (logo, kalau ada, yang jadi penanda utama)
+    p.bold(1).raw(0x1b, 0x47, 1); wrap(shop.name, W).forEach((l) => p.line(l)); p.raw(0x1b, 0x47, 0).bold(0);
     if (o.address && shop.address) wrap(shop.address, W).forEach((l) => p.line(l));
     if (o.phone && shop.phone) p.line("WA " + shop.phone);
     if (o.header) wrap(o.header, W).forEach((l) => p.line(l));
@@ -97,10 +95,10 @@ const Thermal = (() => {
     tx.items.forEach((i) => { wrap(i.name, W).forEach((l) => p.line(l)); p.line(lr(`  ${i.qty} x ${num(i.price)}`, num(i.qty * i.price), W)); });
     p.line(hr);
     const qty = tx.items.reduce((s, i) => s + i.qty, 0);
-    // bagian total diberi jarak antarbaris lebih lega (ESC 3 n) dan jeda setelah TOTAL (ESC J n)
-    p.raw(0x1b, 0x4a, 8).raw(0x1b, 0x33, 48);
+    // bagian total diberi jarak antarbaris sedikit lebih lega (ESC 3 n) dan jeda setelah TOTAL (ESC J n)
+    p.raw(0x1b, 0x4a, 4).raw(0x1b, 0x33, 36);
     p.bold(1).line(lr(`TOTAL (${qty} item)`, "Rp" + num(tx.total), W)).bold(0);
-    p.raw(0x1b, 0x4a, 10);
+    p.raw(0x1b, 0x4a, 3);
     p.line(lr(`Bayar (${tx.method === "qris" ? "QRIS" : "Tunai"})`, "Rp" + num(tx.paid), W));
     if (tx.method === "tunai") p.line(lr("Kembali", "Rp" + num(tx.change), W));
     p.raw(0x1b, 0x32);   // kembali ke jarak baris normal
