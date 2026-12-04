@@ -1,7 +1,7 @@
 {
-  "version": "1.53",
+  "version": "1.54",
   "date": "2026-12-05",
   "notes": [
-    "Kalau uang laci awal hari ini belum diisi, HP kasir meminta penjaga mengisinya (perlu SQL 023)."
+    "Uang laci wajib diisi di HP kasir sebelum dashboard terbuka (perlu SQL 023)."
   ]
 }
