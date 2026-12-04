@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=67">
+<link rel="stylesheet" href="../assets/app.css?v=68">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -99,6 +99,9 @@
         <h2 id="waitTitle">Toko belum dibuka</h2>
         <p class="lede" id="waitText"></p>
       </div>
+      <div id="waitCashBox" style="text-align:left"><label class="f" for="waitCash">Uang di laci sekarang (Rp)</label>
+        <input class="in num" id="waitCash" inputmode="numeric" placeholder="0" autocomplete="off" style="font-size:22px;font-weight:700">
+        <div class="err" id="waitErr"></div></div>
       <button class="btn primary block" id="waitOpen">Buka toko</button>
       <button class="btn ghost block" id="waitCheck">Cek lagi</button>
       <p class="muted" id="waitInfo" style="margin:0;font-size:13px"></p>
@@ -316,10 +319,10 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=67"></script>
+<script src="../config.js?v=68"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=67"></script>
-<script src="../assets/thermal.js?v=67"></script>
+<script src="../assets/common.js?v=68"></script>
+<script src="../assets/thermal.js?v=68"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -393,18 +396,23 @@ function renderWait() {
   $("#waitTitle").textContent = tutup ? "Toko sudah tutup" : "Toko belum dibuka";
   $("#waitText").innerHTML = tutup
     ? "Jualan hari ini sudah selesai. Terima kasih! Besok tekan <b>Buka toko</b> lagi untuk mulai jualan."
-    : "Tekan <b>Buka toko</b> untuk mulai jualan hari ini. Uang awal di laci diisi pemilik di admin, tidak perlu ditunggu.";
-  $("#waitOpen").hidden = tutup;
+    : "Hitung uang tunai di laci, isi jumlahnya (isi 0 kalau kosong), lalu tekan <b>Buka toko</b>.";
+  $("#waitOpen").hidden = tutup; $("#waitCashBox").hidden = tutup;
   $("#waitCheck").hidden = !tutup;
 }
 // Buka toko dari HP kasir (migrasi 020), tanpa menunggu pemilik mengisi uang awal
 async function openStore() {
+  const v = $("#waitCash").value.trim();
+  if (v === "") { $("#waitErr").textContent = "Isi uang di laci dulu (isi 0 kalau kosong)."; return $("#waitCash").focus(); }
+  $("#waitErr").textContent = "";
   const b = $("#waitOpen"); b.disabled = true; b.textContent = "Membuka...";
   try {
-    const { data, error } = await sb.rpc("open_today", { p_store: storeId });
+    let { data, error } = await sb.rpc("open_today", { p_store: storeId, p_cash: parseNum(v) });
+    if (error && isMissingFn(error)) ({ data, error } = await sb.rpc("open_today", { p_store: storeId }));   // 021 belum dipasang
     if (error) return toast(isNetworkError(error) ? "Tidak ada sinyal. Coba lagi sebentar." : isMissingFn(error) ? "Minta pemilik membuka toko dari admin (pembaruan database 020 belum dipasang)." : errMsg(error));
     closedWhy = data.status === "tutup" ? "tutup" : "belum"; closedDay = data.status === "buka" ? null : dayKey(new Date());
     local.set("inikasir-kasir-closed", closedDay); local.set("inikasir-kasir-closedwhy", closedWhy);
+    if (data.status === "buka") $("#waitCash").value = "";
     renderWait(); gate(); loadTodayCash();
     toast(data.status === "buka" ? "Toko dibuka. Selamat jualan!" : "Toko sudah ditutup hari ini. Hanya pemilik yang bisa membuka lagi.");
   } finally { b.disabled = false; b.textContent = "Buka toko"; }
@@ -1279,7 +1287,8 @@ $("#mmQty").addEventListener("keydown", (e) => { if (e.key === "Enter") submitMa
 $("#stGo").onclick = submitStart;
 $("#stPin").addEventListener("keydown", (e) => { if (e.key === "Enter") submitStart(); });
 $("#stCash").addEventListener("keydown", (e) => { if (e.key === "Enter") submitStart(); });
-bindMoneyInput($("#stCash")); bindMoneyInput($("#enCash")); bindMoneyInput($("#coAmt")); bindMoneyInput($("#opCash")); bindMoneyInput($("#clCash"));
+bindMoneyInput($("#stCash")); bindMoneyInput($("#enCash")); bindMoneyInput($("#coAmt")); bindMoneyInput($("#opCash")); bindMoneyInput($("#waitCash"));
+$("#waitCash").addEventListener("keydown", (e) => { if (e.key === "Enter") openStore(); }); bindMoneyInput($("#clCash"));
 $("#coGo").onclick = submitCashOut;
 $("#btnEndShift").onclick = openEndShift;
 window.addEventListener("offline", () => { if ($("#view-pick").classList.contains("active")) renderPick(); });

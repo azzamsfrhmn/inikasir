@@ -1,7 +1,7 @@
 {
-  "version": "1.50",
+  "version": "1.51",
   "date": "2026-12-05",
   "notes": [
-    "Penjaga bisa buka toko sendiri dari HP kasir, tidak perlu menunggu pemilik mengisi uang awal (perlu SQL 020)."
+    "Buka toko dari HP kasir sekarang mengisi uang di laci dulu; saldo rekening tetap diisi pemilik (perlu SQL 021)."
   ]
 }
