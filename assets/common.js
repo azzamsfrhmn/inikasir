@@ -66,12 +66,14 @@ function paySplit(c) {
   const pc = (v) => (all ? Math.round((v / all) * 100) : 0), pt = pc(c.tunai), pq = lain ? pc(c.qris) : 100 - pt;
   const box = (m, v, n) => `<div class="pbox pbox-${m}"><div class="k">${ic(PAY[m].ic)}${PAY[m].label}<span>${PAY[m].where}</span></div>
     <div class="v num">${rp(v)}</div>${n != null ? `<div class="s">${n} transaksi</div>` : ""}</div>`;
-  const by = Object.entries(c.byLain || {}).sort((a, b) => b[1] - a[1]).map(([m, v]) => `${esc(payName(m))} ${rp(v)}`).join(" · ");
-  const lainBox = lain ? `<div class="pbox pbox-lain"><div class="k">${ic("app")}Aplikasi &amp; lainnya<span>tidak masuk laci / QRIS</span></div>
-    <div class="v num">${rp(lain)}</div><div class="s">${c.nLain != null ? c.nLain + " transaksi" : ""}${by ? (c.nLain != null ? " · " : "") + by : ""}</div></div>` : "";
+  const lainList = Object.entries(c.byLain || {}).sort((a, b) => b[1] - a[1]);
+  const lainBox = lainList.map(([m, v]) => `<div class="pbox pbox-lain"><div class="k">${ic("app")}${esc(payName(m))}<span>tidak masuk laci</span></div>
+    <div class="v num">${rp(v)}</div>${c.nBy && c.nBy[m] != null ? `<div class="s">${c.nBy[m]} transaksi</div>` : ""}</div>`).join("")
+    || (lain ? `<div class="pbox pbox-lain"><div class="k">${ic("app")}Lainnya</div><div class="v num">${rp(lain)}</div></div>` : "");
+  const lainLbl = lainList.length === 1 ? esc(payName(lainList[0][0])) : "Lainnya";
   const bar = !all ? "" : lain
-    ? `<div class="pbar pbar3" role="img" aria-label="Tunai ${pt} persen, QRIS ${pq} persen, lainnya ${100 - pt - pq} persen"><i class="t" style="width:${pt}%"></i><i class="q" style="width:${pq}%"></i><i class="o" style="width:${100 - pt - pq}%"></i></div>
-    <div class="pbar-l"><span>Tunai ${pt}%</span><span>QRIS ${pq}%</span><span>Lainnya ${100 - pt - pq}%</span></div>`
+    ? `<div class="pbar pbar3" role="img" aria-label="Tunai ${pt} persen, QRIS ${pq} persen, ${lainLbl} ${100 - pt - pq} persen"><i class="t" style="width:${pt}%"></i><i class="q" style="width:${pq}%"></i><i class="o" style="width:${100 - pt - pq}%"></i></div>
+    <div class="pbar-l"><span>Tunai ${pt}%</span><span>QRIS ${pq}%</span><span>${lainLbl} ${100 - pt - pq}%</span></div>`
     : `<div class="pbar" role="img" aria-label="Tunai ${pt} persen, QRIS ${100 - pt} persen"><i class="${pt > 0 && pt < 100 ? "mid" : ""}" style="width:${pt}%"></i></div>
     <div class="pbar-l"><span>Tunai ${pt}%</span><span>QRIS ${100 - pt}%</span></div>`;
   return `<div class="paysplit">${box("tunai", c.tunai, c.nTunai)}${box("qris", c.qris, c.nQris)}${lainBox}${bar}</div>`;
@@ -80,10 +82,10 @@ const payCount = (list) => list.reduce((c, t) => {
   if (!t.voided) {
     if (t.method === "qris") { c.qris += t.total; c.nQris++; }
     else if (t.method === "tunai") { c.tunai += t.total; c.nTunai++; }
-    else { c.lain += t.total; c.nLain++; c.byLain[t.method] = (c.byLain[t.method] || 0) + t.total; }
+    else { c.lain += t.total; c.nLain++; c.byLain[t.method] = (c.byLain[t.method] || 0) + t.total; c.nBy[t.method] = (c.nBy[t.method] || 0) + 1; }
   }
   return c;
-}, { tunai: 0, qris: 0, lain: 0, nTunai: 0, nQris: 0, nLain: 0, byLain: {} });
+}, { tunai: 0, qris: 0, lain: 0, nTunai: 0, nQris: 0, nLain: 0, byLain: {}, nBy: {} });
 
 /* ---------- Utilitas ---------- */
 const $ = (s) => document.querySelector(s);

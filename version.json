@@ -1,7 +1,7 @@
 {
-  "version": "1.63",
+  "version": "1.64",
   "date": "2026-12-05",
   "notes": [
-    "Kartu Kas hari ini di Keuangan menampilkan penjualan lewat aplikasi (GrabFood dll.) yang belum cair"
+    "Penjualan GrabFood, ShopeeFood, dll. tampil dengan nama metodenya masing-masing di Keuangan"
   ]
 }

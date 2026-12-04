@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=80">
+<link rel="stylesheet" href="../assets/app.css?v=81">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -757,9 +757,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=80"></script>
+<script src="../config.js?v=81"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=80"></script>
+<script src="../assets/common.js?v=81"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -1750,7 +1750,7 @@ function renderPayToday() {
   box.hidden = !rows.length;
   if (!rows.length) return;
   const n = (m) => tx.filter((t) => t.method === m).length;
-  box.innerHTML = `<h3 style="margin:0 0 8px">Penjualan lewat aplikasi hari ini</h3><table class="ledger">${rows.map(([m, v]) =>
+  box.innerHTML = `<h3 style="margin:0 0 8px">Penjualan hari ini</h3><table class="ledger">${rows.map(([m, v]) =>
     `<tr><td>${esc(payName(m))} <span class="muted">(${n(m)} transaksi)</span></td><td>${rp(v)}</td></tr>`).join("")}
     <tr class="sum"><td>Total</td><td>${rp(c.lain)}</td></tr></table>
     <p class="muted" style="font-size:13px;margin:8px 0 0">Sudah termasuk di Penjualan &amp; untung. Cocokkan dengan laporan pencairan di aplikasinya.</p>`;
@@ -1841,7 +1841,7 @@ async function renderFinance() {
     <div class="split">
       <table class="ledger">
         <tr><td>Penjualan</td><td>${rp(sales)}</td></tr>
-        ${sLain ? `<tr><td class="muted" style="font-size:13px">&nbsp;&nbsp;termasuk lewat aplikasi</td><td class="muted" style="font-size:13px">${rp(sLain)}</td></tr>` : ""}
+        ${sLain ? `<tr><td class="muted" style="font-size:13px">&nbsp;&nbsp;termasuk ${esc([...new Set(tx.filter((t) => isExtraPay(t.method)).map((t) => payName(t.method)))].join(", "))}</td><td class="muted" style="font-size:13px">${rp(sLain)}</td></tr>` : ""}
         ${h.ready ? `<tr><td>Modal barang terjual (HPP)</td><td>− ${rp(h.hpp)}</td></tr>` : ""}
         <tr><td>Pengeluaran usaha</td><td>− ${rp(opCost)}</td></tr>
         <tr class="sum"><td>${laba >= 0 ? "Untung bersih" : "Rugi"}</td><td>${rp(laba)}</td></tr>
@@ -1935,7 +1935,7 @@ async function renderBalance() {
       <div><span>${ic("cash")}Di laci</span><b class="num">${rp(laci)}</b></div>
       <div><span>${ic("qr")}Di rekening</span><b class="num">${rp(rek)}</b></div>
       <div class="tot"><span>Total laci + rekening</span><b class="num">${rp(laci + rek)}</b></div>
-      ${appSum ? `<div class="app"><span>${ic("app")}Di aplikasi (belum cair)</span><b class="num">${rp(appSum)}</b></div>` : ""}
+      ${appRows.map(([m, v]) => `<div class="app"><span>${ic("app")}${esc(payName(m))}</span><b class="num">${rp(v)}</b></div>`).join("")}
     </div>
     <table class="ledger" style="font-size:14px;margin-top:10px">
       <tr><td colspan="2" style="text-align:left;padding-left:0"><b>Laci</b></td></tr>
@@ -1948,9 +1948,8 @@ async function renderBalance() {
       ${row("Penjualan QRIS & uang masuk", qIn, "+")}
       ${row("Belanja pakai QRIS kios & keluar", qOut, "−")}
       <tr class="sum"><td>Seharusnya di rekening</td><td class="num">${rp(rek)}</td></tr>
-      ${appSum ? `<tr><td colspan="2" style="text-align:left;padding-left:0;padding-top:14px"><b>Lewat aplikasi</b> <span class="muted" style="font-size:12.5px">dibayar aplikasi, tidak masuk laci</span></td></tr>
-      ${appRows.map(([m, v]) => row("Penjualan " + esc(payName(m)), v, "+")).join("")}
-      <tr class="sum"><td>Total belum cair</td><td class="num">${rp(appSum)}</td></tr>` : ""}
+      ${appRows.map(([m, v]) => `<tr><td colspan="2" style="text-align:left;padding-left:0;padding-top:14px"><b>${esc(payName(m))}</b> <span class="muted" style="font-size:12.5px">tidak masuk laci</span></td></tr>
+      <tr class="sum"><td>Penjualan ${esc(payName(m))}</td><td class="num">${rp(v)}</td></tr>`).join("")}
     </table>
     `;
   balData = { set, open, openB, cashKasir, exists: !!row0, flag: !!row0 && "amount_set" in row0 };
