@@ -739,3 +739,23 @@ header.top .hdr-stat{margin-left:auto}
 .receipt .rc-tot>.l:first-child{margin-bottom:2px}
 .kasbox .kas-warn{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;border-left:0!important;border-top:1px solid var(--line);padding:6px 8px 6px 14px;background:#fff7e6}
 .kasbox .kas-warn span{font-size:13px;font-weight:600;color:#8a5a00}
+
+/* Status toko hari ini di admin (buka / tutup / belum) */
+.hdr-state{font-weight:700}
+.hdr-state[data-s="tutup"],.hdr-state[data-s="belum"]{color:#8a5a00}
+.shop-state{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:4px 0 14px;padding:14px 16px;border-radius:var(--r-md);border:1px solid transparent}
+.shop-state .ss-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.shop-state .ss-txt b{display:flex;align-items:center;gap:8px;font-size:17px}
+.shop-state .ss-txt span{font-size:13px;opacity:.85}
+.shop-state .ss-dot{width:10px;height:10px;border-radius:50%;flex:none;background:currentColor}
+.shop-state.buka{background:var(--leaf-soft);color:var(--leaf-ink);border-color:rgba(44,90,57,.25)}
+.shop-state.buka .ss-dot{background:#2fa35a;box-shadow:0 0 0 0 rgba(47,163,90,.5);animation:livepulse 2s infinite}
+.shop-state.tutup{background:var(--sunk);color:var(--ink);border-color:var(--line)}
+.shop-state.tutup .ss-dot{background:#9aa39d}
+.shop-state.belum{background:#fff7e6;color:#7a4f00;border-color:#f0d9a8}
+.shop-state.belum .ss-dot{background:#e0a100}
+.shop-state .ss-btn{flex:none;min-height:50px;padding:0 24px;font-size:16px;font-weight:700}
+@media (max-width:560px){.shop-state{flex-direction:column;align-items:stretch}.shop-state .ss-btn{width:100%}}
+@media (prefers-reduced-motion:reduce){.shop-state.buka .ss-dot{animation:none}}
+.hdr-state:not([hidden])+.omz-lbl::before{content:" · "}
+@media (max-width:480px){.hdr-state:not([hidden])+.omz-lbl{display:none}}

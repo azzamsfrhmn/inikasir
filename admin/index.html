@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=71">
+<link rel="stylesheet" href="../assets/app.css?v=72">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -30,7 +30,7 @@
     </div>
   </div>
   <div class="hdr-stat admin-only">
-    <div class="sub"><i class="live-dot" id="liveDot" title="Menyambungkan..."></i>Omzet hari ini</div>
+    <div class="sub"><i class="live-dot" id="liveDot" title="Menyambungkan..."></i><span class="hdr-state" id="hdrState" hidden></span><span class="omz-lbl">Omzet hari ini</span></div>
     <b id="hdrToday">Rp0</b>
   </div>
   <div class="pwrap admin-only">
@@ -730,9 +730,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=71"></script>
+<script src="../config.js?v=72"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=71"></script>
+<script src="../assets/common.js?v=72"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -781,6 +781,25 @@ async function refreshToday() {
     const tx = await fetchTx(k, k);
     $("#hdrToday").textContent = rp(tx.filter((t) => !t.voided).reduce((s, t) => s + t.total, 0));
   } catch (e) { /* biarkan angka lama */ }
+  refreshStoreState();
+}
+// Status toko hari ini di kepala halaman: Buka / Tutup / Belum buka (migrasi 018)
+let storeState = null;
+async function refreshStoreState() {
+  if (!shop) return;
+  const { data, error } = await sb.rpc("store_status", { p_store: shop.id });
+  const el = $("#hdrState");
+  if (error) { if (!isNetworkError(error)) el.hidden = true; return; }
+  const prev = storeState; storeState = data.status;
+  todayClosed = data.status === "tutup";
+  el.hidden = false; el.dataset.s = data.status;
+  el.textContent = data.status === "buka" ? "Toko buka" : data.status === "tutup" ? "Toko tutup" : "Belum buka";
+  // berubah dari HP kasir: kabari & segarkan halaman yang terbuka
+  if (prev && prev !== data.status) {
+    toast(data.status === "buka" ? "Toko sekarang BUKA" : data.status === "tutup" ? `Toko sudah TUTUP${data.closed_by ? " (oleh " + data.closed_by + ")" : ""}` : "Status toko berubah");
+    if (currentPage === "keuangan" && !document.querySelector(".modal.show")) renderBalance();
+    else if (currentPage === "laporan") liveRefresh();
+  }
 }
 function go(page) {
   if (page === "riwayat") { page = "keuangan"; finTab = "riwayat"; }   // menu lama
@@ -982,7 +1001,7 @@ function startLive() {
   live = sb.channel("toko-" + shop.id);
   ["transactions", "cashflow", "products", "cash_sessions"].forEach((table) =>
     live.on("postgres_changes", { event: "*", schema: "public", table, filter }, (p) => onLive(table, p)));
-  startLiveExtra();
+  startLiveExtra(); startLiveOpen();
   live.subscribe((status) => {
     const was = liveOk;
     liveOk = status === "SUBSCRIBED";
@@ -1007,6 +1026,14 @@ async function startLiveExtra() {
     liveX.on("postgres_changes", { event: "*", schema: "public", table, filter }, (p) => onLive(table, p)));
   liveX.subscribe();
 }
+// Buka/tutup toko dari HP kasir (migrasi 024)
+let liveO = null;
+function startLiveOpen() {
+  if (liveO || !shop) return;
+  liveO = sb.channel("toko-o-" + shop.id);
+  liveO.on("postgres_changes", { event: "*", schema: "public", table: "daily_openings", filter: `store_id=eq.${shop.id}` }, () => refreshStoreState());
+  liveO.subscribe();
+}
 // Buat ulang sambungan realtime dengan token login terbaru
 let healT = null, healTries = 0;
 function healLive(delay = 0) {
@@ -1015,6 +1042,7 @@ function healLive(delay = 0) {
     if (!shop || !user) return;
     if (live) { const old = live; live = null; liveOk = false; try { await sb.removeChannel(old); } catch (e) { /* abaikan */ } }
     if (liveX) { const old = liveX; liveX = null; try { await sb.removeChannel(old); } catch (e) { /* abaikan */ } }
+    if (liveO) { const old = liveO; liveO = null; try { await sb.removeChannel(old); } catch (e) { /* abaikan */ } }
     try { const { data: { session } } = await sb.auth.getSession(); if (session) sb.realtime.setAuth(session.access_token); } catch (e) { /* abaikan */ }
     startLive();
   }, delay);
@@ -1037,6 +1065,7 @@ async function liveFingerprint() {
 }
 async function pollLive() {
   if (!shop || !user || document.hidden) return;
+  refreshStoreState();
   const fp = await liveFingerprint().catch(() => null);
   if (!fp) return;
   if (liveFP && fp !== liveFP) liveRefresh();
@@ -1754,10 +1783,14 @@ async function renderBalance() {
   const laci = open + cIn - cOut, rek = openB + qIn - qOut;
   const row = (label, v, sign) => `<tr><td>${label}</td><td class="num">${sign}${rp(v)}</td></tr>`;
   card.innerHTML = `<div class="row" style="margin-bottom:8px"><h3 class="grow" style="margin:0">Kas hari ini</h3>
-      <button class="btn ${set ? "ghost" : "primary"} small" id="btnBal">${set ? "Ubah uang awal" : "Isi uang awal"}</button></div>
+      ${row0 ? `<button class="btn ${set ? "ghost" : "primary"} small" id="btnBal">${set ? "Ubah uang awal" : "Isi uang awal"}</button>` : ""}</div>
+    ${!canClose ? "" : closed
+      ? `<div class="shop-state tutup"><div class="ss-txt"><b><i class="ss-dot"></i>Toko sudah tutup</b><span>Ditutup jam ${fmtTime(closed)}${row0.closed_by ? " oleh " + esc(row0.closed_by) : ""}. Laporan hari ini sudah muncul.</span></div><button class="btn ghost ss-btn" id="btnReopen">Buka lagi</button></div>`
+      : `<div class="shop-state buka"><div class="ss-txt"><b><i class="ss-dot"></i>Toko sedang buka</b><span>${row0.opened_at ? "Dibuka jam " + fmtTime(row0.opened_at) + (row0.opened_by ? " oleh " + esc(row0.opened_by) : "") + ". " : ""}Tutup toko kalau sudah selesai jualan, supaya laporan hari ini muncul.</span></div><button class="btn primary ss-btn" id="btnCloseStore">Tutup toko</button></div>`}
+    ${row0 ? "" : `<div class="shop-state belum"><div class="ss-txt"><b><i class="ss-dot"></i>Toko belum dibuka</b><span>Penjaga menekan Buka toko di HP kasir, atau ketuk Isi uang awal untuk membuka dari sini.</span></div><button class="btn primary ss-btn" id="btnBal2">Isi uang awal</button></div>`}
     ${set ? "" : byKasir
-      ? `<div class="note" style="margin-bottom:10px">Toko dibuka ${row0.opened_by ? "oleh <b>" + esc(row0.opened_by) + "</b> " : ""}${row0.opened_at ? "jam " + fmtTime(row0.opened_at) : "dari HP kasir"}${row0.cash_by ? ` dengan uang laci <b>${rp(row0.cash)}</b>. Saldo awal rekening belum diisi` : ". Uang awal laci & rekening belum diisi"}, ketuk <b>Isi uang awal</b> supaya hitungan kas tepat.</div>`
-      : `<div class="note" style="margin-bottom:10px">Toko belum dibuka hari ini. Penjaga bisa menekan <b>Buka toko</b> di HP kasir, atau ketuk <b>Isi uang awal</b> di sini.</div>`}
+      ? `<div class="note" style="margin-bottom:12px">${row0.cash_by ? `Uang laci awal <b>${rp(row0.cash)}</b> diisi ${esc(row0.cash_by)}. Saldo awal rekening belum diisi` : "Uang awal laci & rekening belum diisi"}, ketuk <b>Isi uang awal</b> supaya hitungan kas tepat.</div>`
+      : ""}
     <div class="bal">
       <div><span>${ic("cash")}Di laci</span><b class="num">${rp(laci)}</b></div>
       <div><span>${ic("qr")}Di rekening</span><b class="num">${rp(rek)}</b></div>
@@ -1775,10 +1808,10 @@ async function renderBalance() {
       ${row("Belanja pakai QRIS kios & keluar", qOut, "−")}
       <tr class="sum"><td>Seharusnya di rekening</td><td class="num">${rp(rek)}</td></tr>
     </table>
-    ${!canClose ? "" : closed
-      ? `<div class="store-closed"><span>Toko ditutup ${fmtTime(closed)}${op.data.closed_by ? " oleh " + esc(op.data.closed_by) : ""}. Laporan hari ini sudah muncul.</span><button class="btn ghost small" id="btnReopen">Buka lagi</button></div>`
-      : `<div class="store-close"><span>Selesai jualan hari ini? Tutup toko supaya laporan hari ini muncul. Penjaga juga bisa menutup dari HP kasir.</span><button class="btn primary small" id="btnCloseStore">Tutup toko</button></div>`}`;
+    `;
   balData = { set, open, openB, cashKasir, exists: !!row0, flag: !!row0 && "amount_set" in row0 };
+  storeState = !row0 ? "belum" : closed ? "tutup" : "buka";
+  const hs = $("#hdrState"); if (canClose || !row0) { hs.hidden = false; hs.dataset.s = storeState; hs.textContent = storeState === "buka" ? "Toko buka" : storeState === "tutup" ? "Toko tutup" : "Belum buka"; }
   applyIcons(card);
 }
 let balData = null, todayClosed = null;   // null = belum diketahui / fitur tutup toko belum ada
@@ -1889,6 +1922,7 @@ $("#balCard").addEventListener("click", (e) => {
   if (e.target.closest("#btnBal")) openBal();
   if (e.target.closest("#btnCloseStore")) closeStore();
   if (e.target.closest("#btnReopen")) reopenStore();
+  if (e.target.closest("#btnBal2")) openBal();
 });
 $("#blSave").onclick = saveBal;
 bindMoneyInput($("#blCash")); bindMoneyInput($("#blBank")); bindMoneyInput($("#avAmt"));

@@ -1,7 +1,7 @@
 {
-  "version": "1.54",
+  "version": "1.55",
   "date": "2026-12-05",
   "notes": [
-    "Uang laci wajib diisi di HP kasir sebelum dashboard terbuka (perlu SQL 023)."
+    "Admin menampilkan status toko (buka / tutup / belum buka) secara langsung, dengan tombol Tutup toko & Buka lagi yang lebih besar (realtime penuh perlu SQL 024)."
   ]
 }
