@@ -1,7 +1,7 @@
 {
-  "version": "1.65",
+  "version": "1.66",
   "date": "2026-12-05",
   "notes": [
-    "Keuangan Hari ini dirombak: untung hari ini di paling atas, penjualan per cara bayar, posisi uang (laci, rekening, GrabFood) dengan hitungan yang bisa dibuka"
+    "Metode bayar baru dari pemilik langsung muncul di HP kasir tanpa muat ulang (butuh migrasi 027)"
   ]
 }
