@@ -42,6 +42,7 @@ Data disimpan di [Supabase](https://supabase.com) (paket gratis cukup). Aturan a
    - `020_kasir_buka_toko.sql`: penjaga bisa **buka toko sendiri** dari HP kasir tanpa menunggu pemilik mengisi uang awal; uang awal tetap diisi pemilik kapan saja.
    - `021_kasir_isi_laci.sql`: saat **Buka toko**, penjaga mengisi **uang di laci**; saldo rekening tetap diisi pemilik, dan pemilik bisa mengoreksi uang laci.
    - `022_kasir_buka_lagi.sql`: toko yang sudah ditutup hari ini bisa **dibuka lagi dari HP kasir** (dulu hanya pemilik).
+   - `023_kasir_isi_laci_nanti.sql`: kalau toko sudah buka tapi uang laci awal belum diisi, HP kasir meminta penjaga **mengisinya sekali**; setelah itu hanya pemilik yang bisa mengubah.
 
 ### 3. Atur login
 Di **Authentication**:

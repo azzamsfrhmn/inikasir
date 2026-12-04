@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=69">
+<link rel="stylesheet" href="../assets/app.css?v=70">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -233,6 +233,16 @@
   <button class="btn primary block" id="btnNewTx" style="margin-top:8px">Transaksi berikutnya</button>
 </div></div>
 
+<!-- Isi uang laci awal yang belum terisi (migrasi 023) -->
+<div class="modal" id="mLaci"><form class="box stack" id="laciForm" style="max-width:380px" autocomplete="off">
+  <div><h2 style="margin:0">Isi uang laci awal</h2>
+    <p class="lede" style="margin:4px 0 0">Uang laci saat buka toko hari ini belum diisi. Hitung uang tunai awal di laci (sebelum ada penjualan), lalu isi jumlahnya.</p></div>
+  <div><label class="f" for="lcCash">Uang laci awal (Rp)</label>
+    <input class="in num" id="lcCash" inputmode="numeric" placeholder="0" style="font-size:22px;font-weight:700"></div>
+  <div class="err" id="lcErr"></div>
+  <div class="row"><button type="button" class="btn ghost grow" data-close="mLaci">Nanti</button><button class="btn primary grow" id="lcSave">Simpan</button></div>
+</form></div>
+
 <!-- Printer thermal (pengaturan disimpan di HP ini) -->
 <div class="modal" id="mPrinter"><div class="box stack" style="max-width:420px">
   <div class="row" style="justify-content:space-between"><h2 style="margin:0">Printer struk</h2><button class="btn ghost small" data-close="mPrinter">Tutup</button></div>
@@ -320,10 +330,10 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=69"></script>
+<script src="../config.js?v=70"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=69"></script>
-<script src="../assets/thermal.js?v=69"></script>
+<script src="../assets/common.js?v=70"></script>
+<script src="../assets/thermal.js?v=70"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -443,7 +453,22 @@ async function closeStore() {
   local.set("inikasir-kasir-closed", closedDay); local.set("inikasir-kasir-closedwhy", closedWhy);
   renderWait(); gate(); toast("Toko ditutup. Terima kasih!");
 }
-$("#kasBox").addEventListener("click", (e) => { if (e.target.closest("#btnCloseStore")) closeStore(); });
+$("#kasBox").addEventListener("click", (e) => { if (e.target.closest("#btnCloseStore")) closeStore(); else if (e.target.closest("#btnFillLaci")) openLaci(); });
+// Uang laci awal yang belum diisi: penjaga mengisi sekali (migrasi 023), setelah itu hanya pemilik yang mengubah
+let laciAsked = false;
+function openLaci() { $("#lcCash").value = ""; $("#lcErr").textContent = ""; openModal("mLaci"); setTimeout(() => $("#lcCash").focus(), 60); }
+$("#laciForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const v = $("#lcCash").value.trim();
+  if (v === "") return ($("#lcErr").textContent = "Isi jumlahnya (isi 0 kalau laci kosong).");
+  const b = $("#lcSave"); b.disabled = true;
+  const { data, error } = await sb.rpc("set_opening_cash", { p_store: storeId, p_cash: parseNum(v) });
+  b.disabled = false;
+  if (error) return ($("#lcErr").textContent = isNetworkError(error) ? "Tidak ada sinyal. Coba lagi sebentar." : errMsg(error));
+  todayCash = { day: String(data.day).slice(0, 10), cash: data.cash, bank: data.bank, laciSet: true };
+  local.set("inikasir-kasir-kas", todayCash);
+  closeModal("mLaci"); renderShiftBar(); toast("Uang laci awal tersimpan");
+});
 $("#waitCheck").addEventListener("click", async () => {
   const b = $("#waitCheck"); b.disabled = true; b.textContent = "Mengecek...";
   try { await checkOpen(); } finally { b.disabled = false; b.textContent = "Cek lagi"; }
@@ -479,6 +504,7 @@ function renderKasBox() {
   const p = pendingCash();
   box.innerHTML = `<div><span>${ic("cash")}Uang di laci</span><b class="num">${rp(todayCash.cash + p.cash)}</b></div>
     <div><span>${ic("qr")}Di rekening</span><b class="num">${rp(todayCash.bank + p.bank)}</b></div>
+    ${todayCash.laciSet === false ? `<div class="kas-warn"><span>Uang laci awal hari ini belum diisi</span><button type="button" class="btn primary small" id="btnFillLaci">Isi sekarang</button></div>` : ""}
     <div class="kas-close"><span>Selesai jualan hari ini?</span><button type="button" class="btn ghost small" id="btnCloseStore">Tutup toko</button></div>`;
 }
 // Uang di laci & rekening hari ini (migrasi 015). Angka server + catatan yang belum terkirim.
@@ -496,7 +522,8 @@ async function loadTodayCash() {
   if (!sb || !storeId) return;
   const { data, error } = await sb.rpc("today_cash", { p_store: storeId });
   if (error) { if (!isNetworkError(error)) todayCash = null; }   // 015 belum dipasang
-  else todayCash = { day: String(data.day).slice(0, 10), cash: data.cash, bank: data.bank };
+  else todayCash = { day: String(data.day).slice(0, 10), cash: data.cash, bank: data.bank, laciSet: data.laci_set !== false };   // laci_set dari 023
+  if (todayCash && !todayCash.laciSet && !laciAsked && $("#view-sell").classList.contains("active") && !document.querySelector(".modal.show")) { laciAsked = true; openLaci(); }
   local.set("inikasir-kasir-kas", todayCash);
   renderShiftBar();
 }
@@ -1301,7 +1328,7 @@ $("#mmQty").addEventListener("keydown", (e) => { if (e.key === "Enter") submitMa
 $("#stGo").onclick = submitStart;
 $("#stPin").addEventListener("keydown", (e) => { if (e.key === "Enter") submitStart(); });
 $("#stCash").addEventListener("keydown", (e) => { if (e.key === "Enter") submitStart(); });
-bindMoneyInput($("#stCash")); bindMoneyInput($("#enCash")); bindMoneyInput($("#coAmt")); bindMoneyInput($("#opCash")); bindMoneyInput($("#waitCash"));
+bindMoneyInput($("#stCash")); bindMoneyInput($("#enCash")); bindMoneyInput($("#coAmt")); bindMoneyInput($("#opCash")); bindMoneyInput($("#waitCash")); bindMoneyInput($("#lcCash"));
 $("#waitCash").addEventListener("keydown", (e) => { if (e.key === "Enter") openStore(); }); bindMoneyInput($("#clCash"));
 $("#coGo").onclick = submitCashOut;
 $("#btnEndShift").onclick = openEndShift;

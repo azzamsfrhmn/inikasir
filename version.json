@@ -1,7 +1,7 @@
 {
-  "version": "1.52",
+  "version": "1.53",
   "date": "2026-12-05",
   "notes": [
-    "Toko yang sudah ditutup bisa dibuka lagi dari HP kasir lewat tombol Buka toko lagi (perlu SQL 022)."
+    "Kalau uang laci awal hari ini belum diisi, HP kasir meminta penjaga mengisinya (perlu SQL 023)."
   ]
 }

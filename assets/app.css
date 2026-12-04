@@ -737,3 +737,5 @@ header.top .hdr-stat{margin-left:auto}
 .receipt .kv>span:first-child{width:8ch;flex:none}
 .receipt .rc-tot{line-height:1.6;padding:2px 0}
 .receipt .rc-tot>.l:first-child{margin-bottom:2px}
+.kasbox .kas-warn{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;border-left:0!important;border-top:1px solid var(--line);padding:6px 8px 6px 14px;background:#fff7e6}
+.kasbox .kas-warn span{font-size:13px;font-weight:600;color:#8a5a00}
