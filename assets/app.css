@@ -785,3 +785,4 @@ header.top .hdr-stat{margin-left:auto}
 
 /* Tab Keuangan: Hari ini / Kasbon / Riwayat */
 #finTabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
+#finTabs button{line-height:1.2;padding:4px 6px}

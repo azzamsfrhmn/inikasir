@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=74">
+<link rel="stylesheet" href="../assets/app.css?v=75">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -200,8 +200,8 @@
       <p class="muted" id="finToday" style="margin:2px 0 0;font-size:14px"></p></div>
     <div class="seg" id="finTabs" role="tablist" aria-label="Bagian keuangan" style="margin-bottom:12px">
       <button data-ftab="hari" class="active">Hari ini</button>
+      <button data-ftab="riwayat">Riwayat transaksi</button>
       <button data-ftab="kasbon" id="finTabKasbon">Kasbon</button>
-      <button data-ftab="riwayat">Riwayat</button>
     </div>
     <div data-fpart="kasbon" hidden>
     <div class="card" id="advCard" style="margin-bottom:12px" hidden>
@@ -733,9 +733,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=74"></script>
+<script src="../config.js?v=75"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=74"></script>
+<script src="../assets/common.js?v=75"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;

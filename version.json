@@ -1,7 +1,7 @@
 {
-  "version": "1.57",
+  "version": "1.58",
   "date": "2026-12-05",
   "notes": [
-    "Kasbon karyawan punya halaman sendiri: Keuangan > tab Kasbon."
+    "Tab Kasbon dipindah ke sebelah Riwayat transaksi di Keuangan."
   ]
 }
