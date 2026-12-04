@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=76">
+<link rel="stylesheet" href="../assets/app.css?v=77">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -322,8 +322,15 @@
       </div>
     </div>
     <div id="ptBahan" hidden>
+      <div class="seg" id="matTabs" role="tablist" aria-label="Bagian bahan" style="margin-bottom:12px">
+        <button data-mtab="daftar" class="active">Bahan</button>
+        <button data-mtab="riwayat">Riwayat bahan</button>
+      </div>
+      <div data-mpart="daftar">
       <div id="matAlert" style="margin-bottom:12px" hidden></div>
       <div class="card" style="margin-bottom:12px"><div id="matList"></div></div>
+      </div>
+      <div data-mpart="riwayat" hidden>
       <div class="card" style="margin-bottom:12px">
         <h3 style="margin-bottom:4px">Pemakaian bahan</h3>
         <p class="muted chart-sub">Terpakai = stok awal + masuk − sisa sekarang. Supaya akurat, hitung sisa bahan sesekali (misalnya tiap tutup toko) lalu isi lewat <b>Koreksi</b>.</p>
@@ -338,6 +345,7 @@
         <h3 style="margin-bottom:4px">Riwayat bahan</h3>
         <p class="muted chart-sub">50 catatan terakhir. Tambahan dari HP kasir tercatat dengan nama HP-nya.</p>
         <div class="list" id="matMoves"></div>
+      </div>
       </div>
     </div>
     <p class="muted no-stock-only" style="font-size:13px;margin:10px 2px 0">Fitur stok dan harga beli belum aktif. Pemilik aplikasi perlu menjalankan <b>supabase/migrations/003_stok_hpp.sql</b> di Supabase.</p>
@@ -733,9 +741,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=76"></script>
+<script src="../config.js?v=77"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=76"></script>
+<script src="../assets/common.js?v=77"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -2453,6 +2461,12 @@ async function saveStockStart() {
   if (error) return ($("#ssErr").textContent = errMsg(error));
   closeModal("mStockStart"); await loadProducts(); toast("Stok disimpan. Produk bisa dijual di HP kasir.");
 }
+// Halaman Bahan: tab Bahan (daftar & stok) / Riwayat bahan (pemakaian & catatan)
+$("#matTabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-mtab]"); if (!b) return;
+  $$("#matTabs button").forEach((x) => { x.classList.toggle("active", x === b); x.setAttribute("aria-selected", x === b); });
+  $$("#ptBahan [data-mpart]").forEach((el) => (el.hidden = el.dataset.mpart !== b.dataset.mtab));
+});
 $("#prodTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-ptab]"); if (!b) return; setProdTab(b.dataset.ptab); renderProdList(); renderStockList(false); if (prodTab === "stok") renderStockDays(); });
 $("#stockList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-sin],[data-sfix],[data-slog],[data-sstart]"); if (!b) return;

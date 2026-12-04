@@ -1,7 +1,7 @@
 {
-  "version": "1.59",
+  "version": "1.60",
   "date": "2026-12-05",
   "notes": [
-    "Admin tidak lagi membuka/menutup toko; hanya melihat status dan notifikasi saat penjaga membuka atau menutup toko."
+    "Halaman Bahan di admin dibagi jadi tab Bahan dan Riwayat bahan."
   ]
 }
