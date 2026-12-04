@@ -99,7 +99,7 @@ const Thermal = (() => {
     p.raw(0x1b, 0x4a, 4).raw(0x1b, 0x33, 36);
     p.bold(1).line(lr(`TOTAL (${qty} item)`, "Rp" + num(tx.total), W)).bold(0);
     p.raw(0x1b, 0x4a, 3);
-    p.line(lr(`Bayar (${tx.method === "qris" ? "QRIS" : "Tunai"})`, "Rp" + num(tx.paid), W));
+    p.line(lr(`Bayar (${typeof payName === "function" ? payName(tx.method) : tx.method === "qris" ? "QRIS" : "Tunai"})`, "Rp" + num(tx.paid), W));
     if (tx.method === "tunai") p.line(lr("Kembali", "Rp" + num(tx.change), W));
     p.raw(0x1b, 0x32);   // kembali ke jarak baris normal
     if (tx.voided) p.line(hr).align("c").bold(1).line("*** DIBATALKAN ***").bold(0).align("l");

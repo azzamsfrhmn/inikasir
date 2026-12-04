@@ -1,7 +1,8 @@
 {
-  "version": "1.60",
+  "version": "1.61",
   "date": "2026-12-05",
   "notes": [
-    "Halaman Bahan di admin dibagi jadi tab Bahan dan Riwayat bahan."
+    "Metode pembayaran tambahan (misalnya GrabFood, ShopeeFood) di Keuangan > Pembayaran, langsung muncul di HP kasir",
+    "Tab Riwayat transaksi sekarang bernama Riwayat"
   ]
 }

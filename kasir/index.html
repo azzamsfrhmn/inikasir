@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=77">
+<link rel="stylesheet" href="../assets/app.css?v=78">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -201,7 +201,7 @@
 <div class="modal" id="mPay"><div class="box">
   <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Pembayaran</h2><button class="btn ghost small" data-close="mPay">Tutup</button></div>
   <div class="total-line"><span class="muted">Total tagihan</span><b class="num" id="payTotal">Rp0</b></div>
-  <div class="seg pick">
+  <div class="seg pick" id="paySeg">
     <button data-method="tunai" class="active">Tunai</button>
     <button data-method="qris">QRIS</button>
   </div>
@@ -217,6 +217,13 @@
       <div class="num" id="qrisAmount" style="font-size:36px;font-weight:800;margin-top:4px">Rp0</div>
     </div>
     <div class="note">Tekan "Sudah dibayar" setelah melihat layar pembayaran berhasil di HP pembeli, dengan nominal dan nama toko yang benar.</div>
+  </div>
+  <div id="payLain" hidden>
+    <div style="text-align:center;padding:4px 0 14px">
+      <div class="muted" style="font-size:14px">Pesanan lewat <b id="lainName"></b></div>
+      <div class="num" id="lainAmount" style="font-size:36px;font-weight:800;margin-top:4px">Rp0</div>
+    </div>
+    <div class="note">Uangnya dibayar lewat aplikasi, jadi <b>tidak masuk laci</b> dan tidak dihitung di QRIS.</div>
   </div>
   <button class="btn primary block" id="btnFinish" style="margin-top:16px">Selesaikan</button>
 </div></div>
@@ -341,10 +348,10 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=77"></script>
+<script src="../config.js?v=78"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=77"></script>
-<script src="../assets/thermal.js?v=77"></script>
+<script src="../assets/common.js?v=78"></script>
+<script src="../assets/thermal.js?v=78"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -562,7 +569,7 @@ function pendingCash() {
   const k = dayKey(new Date()), r = { cash: 0, bank: 0 };
   queue.forEach((t) => {
     if (!t.time || dayKey(new Date(t.time)) !== k) return;
-    if (!t.op && t.total) r[t.method === "qris" ? "bank" : "cash"] += t.total;
+    if (!t.op && t.total && (t.method === "qris" || t.method === "tunai")) r[t.method === "qris" ? "bank" : "cash"] += t.total;
     else if (t.op === "expense") r[t.via === "bank" ? "bank" : "cash"] -= t.amount;
   });
   return r;
@@ -726,7 +733,7 @@ async function refreshData(force) {
       showConnect("HP ini sudah tidak tersambung ke toko. Minta kode toko dan PIN kasir ke pemilik, lalu sambungkan lagi.");
       return;
     }
-    shop = s.data; products = applyPendingStock(p.data);
+    shop = s.data; products = applyPendingStock(p.data); renderPayMethods();
     employees = e.error ? employees : e.data;   // tabel karyawan belum ada = toko tanpa shift
     if (!cs.error) setShift(cs.data);           // null = shift sudah ditutup (misal oleh pemilik)
     // kas harian aktif kalau fungsi current_cash ada (migrasi 005)
@@ -1062,13 +1069,24 @@ function openPay() {
   setMethod("tunai");
   openModal("mPay");
 }
+// Tombol cara bayar: Tunai, QRIS + metode tambahan dari pemilik (migrasi 026, contoh GrabFood)
+function renderPayMethods() {
+  setPayMethods(shop && shop.pay_methods);
+  const extra = PAY_EXTRA.filter((x) => !x.off), seg = $("#paySeg"), n = 2 + extra.length;
+  seg.innerHTML = `<button data-method="tunai">Tunai</button><button data-method="qris">QRIS</button>` +
+    extra.map((x) => `<button data-method="${esc(x.id)}">${esc(x.name)}</button>`).join("");
+  seg.style.gridTemplateColumns = n <= 3 ? `repeat(${n},1fr)` : n === 4 ? "repeat(2,1fr)" : "repeat(3,1fr)";
+  if (payMethod && !seg.querySelector(`[data-method="${payMethod}"]`)) payMethod = "tunai";
+}
 function setMethod(m) {
   payMethod = m;
-  $$("#mPay .seg button").forEach((b) => b.classList.toggle("active", b.dataset.method === m));
+  $$("#paySeg button").forEach((b) => b.classList.toggle("active", b.dataset.method === m));
   $("#payTunai").hidden = m !== "tunai";
   $("#payQris").hidden = m !== "qris";
+  $("#payLain").hidden = !isExtraPay(m);
   $("#btnFinish").textContent = m === "qris" ? "Sudah dibayar" : "Selesaikan";
   if (m === "qris") { $("#qrisAmount").textContent = rp(cartTotal()); $("#btnFinish").disabled = false; }
+  else if (isExtraPay(m)) { $("#lainName").textContent = payName(m); $("#lainAmount").textContent = rp(cartTotal()); $("#btnFinish").disabled = false; }
   else updateChange();
 }
 function updateChange() {
@@ -1275,7 +1293,7 @@ async function loadShiftSummary() {
   $("#msSummary").innerHTML = summaryTable(data) +
     (pending ? `<div class="note" style="margin-top:8px">${pending} penjualan belum terkirim dan belum masuk hitungan ini.</div>` : "") +
     `<h3 style="margin:14px 0 4px">Penjualan shift ini</h3><div class="list">${data.transactions.length ? data.transactions.map((t) => `
-      <div class="it ${t.voided ? "" : "m-" + t.method}" style="padding-left:12px">
+      <div class="it ${t.voided ? "" : "m-" + (isExtraPay(t.method) ? "lain" : t.method)}" style="padding-left:12px">
         <div class="grow"><div><b class="num">${fmtTime(t.created_at)}</b> <span class="muted" style="font-size:12px">${esc(t.no)}</span></div>
           <div class="muted" style="font-size:13px">${esc(t.items.map((i) => i.qty + "× " + i.name).join(", "))}</div></div>
         <div class="right"><div class="num" style="font-weight:700;${t.voided ? "text-decoration:line-through;color:var(--muted)" : ""}">${rp(t.total)}</div>
@@ -1440,7 +1458,7 @@ initUpdates(() => !cart.length);
   sb = makeClient("inikasir-kasir");
   const cache = local.get(K.cache, null);
   if (storeId && cache && cache.storeId === storeId) {
-    shop = cache.shop; products = cache.products; employees = cache.employees || []; cashOn = !!cache.cashOn; devName = cache.devName || "";
+    shop = cache.shop; products = cache.products; employees = cache.employees || []; cashOn = !!cache.cashOn; devName = cache.devName || ""; renderPayMethods();
     materials = Array.isArray(cache.materials) ? cache.materials : null;
     renderHeader(); renderCats(); renderCart(); gate();
   }

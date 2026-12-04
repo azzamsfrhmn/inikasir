@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=77">
+<link rel="stylesheet" href="../assets/app.css?v=78">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -200,8 +200,23 @@
       <p class="muted" id="finToday" style="margin:2px 0 0;font-size:14px"></p></div>
     <div class="seg" id="finTabs" role="tablist" aria-label="Bagian keuangan" style="margin-bottom:12px">
       <button data-ftab="hari" class="active">Hari ini</button>
-      <button data-ftab="riwayat">Riwayat transaksi</button>
+      <button data-ftab="riwayat">Riwayat</button>
+      <button data-ftab="bayar">Pembayaran</button>
       <button data-ftab="kasbon" id="finTabKasbon">Kasbon</button>
+    </div>
+    <div data-fpart="bayar" hidden>
+    <div class="card" style="margin-bottom:12px">
+      <h3 style="margin:0 0 4px">Metode pembayaran</h3>
+      <p class="muted chart-sub">Tambah cara bayar selain Tunai dan QRIS, misalnya GrabFood atau ShopeeFood. Langsung muncul sebagai tombol di layar Pembayaran HP kasir. Penjualannya tidak dihitung ke uang laci maupun QRIS, karena uangnya dibayar aplikasi.</p>
+      <div class="list" id="pmRows"></div>
+      <form class="row" id="pmForm" style="margin-top:12px" autocomplete="off">
+        <input class="in grow" id="pmNew" maxlength="20" placeholder="Nama, contoh: GrabFood" aria-label="Nama metode pembayaran baru" style="min-width:0">
+        <button class="btn primary" id="pmAdd" data-ic="plus">Tambah</button>
+      </form>
+      <div class="chips" id="pmSuggest" style="margin-top:8px"></div>
+      <div class="err" id="pmErr"></div>
+    </div>
+    <div class="card" id="pmToday" hidden></div>
     </div>
     <div data-fpart="kasbon" hidden>
     <div class="card" id="advCard" style="margin-bottom:12px" hidden>
@@ -232,6 +247,7 @@
       <button data-hf="semua" class="active">Semua</button>
       <button data-hf="tunai">Tunai</button>
       <button data-hf="qris">QRIS</button>
+      <button data-hf="lain" id="hfLain" hidden>Lainnya</button>
       <button data-hf="batal">Batal</button>
     </div>
     <div class="card"><div class="list" id="histList"></div></div>
@@ -741,9 +757,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=77"></script>
+<script src="../config.js?v=78"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=77"></script>
+<script src="../assets/common.js?v=78"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -930,6 +946,7 @@ async function boot() {
   }
 }
 function enterApp(page) {
+  setPayMethods(shop && shop.pay_methods);
   show("app");
   renderHeader();
   refreshToday();
@@ -1085,7 +1102,7 @@ async function pollLive() {
 }
 function onLive(table, p) {
   if (table === "transactions" && p.eventType === "INSERT" && p.new && !p.new.voided)
-    toast(`Penjualan baru ${rp(p.new.total)} · ${p.new.method === "qris" ? "QRIS" : "Tunai"}`);
+    toast(`Penjualan baru ${rp(p.new.total)} · ${payName(p.new.method)}`);
   else if (table === "cashflow" && p.eventType === "INSERT" && p.new && p.new.by_name && p.new.by_name !== "Pemilik")
     toast(`${p.new.by_name} mencatat belanja ${p.new.cat} ${rp(p.new.amount)}`);
   else if (table === "material_moves" && p.eventType === "INSERT" && p.new && p.new.by_name && p.new.by_name !== "Pemilik")
@@ -1337,12 +1354,13 @@ async function renderReport() {
   // Tabel rekap (juga versi tabel dari grafik omzet)
   $("#repDaysTitle").textContent = byMonth ? "Rekap per bulan" : "Rekap per hari";
   const g = {};
-  list.forEach((t) => { const k = byMonth ? monthKey(t.time) : dayKey(t.time); const d = (g[k] ||= { n: 0, tunai: 0, qris: 0 }); d.n++; d[t.method] += t.total; });
+  list.forEach((t) => { const k = byMonth ? monthKey(t.time) : dayKey(t.time); const d = (g[k] ||= { n: 0, tunai: 0, qris: 0, lain: 0 }); d.n++; d[isExtraPay(t.method) ? "lain" : t.method] += t.total; });
+  const anyLain = Object.values(g).some((d) => d.lain);
   const dRows = Object.entries(g).sort((x, y) => y[0].localeCompare(x[0]));
   const name = (k) => byMonth ? `${BULAN[+k.slice(5) - 1]} ${k.slice(0, 4)}` : fmtDateShort(k);
   if (!byMonth) { $("#repDays").innerHTML = dayDetailHtml(list, cf, a, b); return; }
-  $("#repDays").innerHTML = dRows.length ? `<table class="t"><tr><th>${byMonth ? "Bulan" : "Tanggal"}</th><th class="right">Trx</th><th class="right"><span class="dot tunai"></span>Tunai</th><th class="right"><span class="dot qris"></span>QRIS</th><th class="right">Total</th></tr>${dRows.map(([k, d]) =>
-    `<tr><td>${name(k)}</td><td class="right num">${d.n}</td><td class="right num">${rp(d.tunai)}</td><td class="right num">${rp(d.qris)}</td><td class="right num"><b>${rp(d.tunai + d.qris)}</b></td></tr>`).join("")}</table>`
+  $("#repDays").innerHTML = dRows.length ? `<table class="t"><tr><th>${byMonth ? "Bulan" : "Tanggal"}</th><th class="right">Trx</th><th class="right"><span class="dot tunai"></span>Tunai</th><th class="right"><span class="dot qris"></span>QRIS</th>${anyLain ? `<th class="right"><span class="dot lain"></span>Aplikasi</th>` : ""}<th class="right">Total</th></tr>${dRows.map(([k, d]) =>
+    `<tr><td>${name(k)}</td><td class="right num">${d.n}</td><td class="right num">${rp(d.tunai)}</td><td class="right num">${rp(d.qris)}</td>${anyLain ? `<td class="right num">${rp(d.lain)}</td>` : ""}<td class="right num"><b>${rp(d.tunai + d.qris + d.lain)}</b></td></tr>`).join("")}</table>`
     : `<div class="empty">Tidak ada penjualan di periode ini.</div>`;
 }
 // Hasil hitung uang saat tutup toko dari HP kasir (migrasi 025)
@@ -1382,7 +1400,8 @@ function dayDetailHtml(list, cf, a, b) {
     const d = days[k], o = repOpenings[k];
     const tunai = d.tx.filter((t) => t.method === "tunai").reduce((x, t) => x + t.total, 0);
     const qris = d.tx.filter((t) => t.method === "qris").reduce((x, t) => x + t.total, 0);
-    const omzet = tunai + qris;
+    const lainBy = {}; d.tx.filter((t) => isExtraPay(t.method)).forEach((t) => (lainBy[t.method] = (lainBy[t.method] || 0) + t.total));
+    const omzet = tunai + qris + Object.values(lainBy).reduce((x, v) => x + v, 0);
     const out = d.cf.filter((c) => c.type === "keluar"), inn = d.cf.filter((c) => c.type === "masuk");
     const sum = (arr, via) => arr.filter((c) => !via || c.via === via).reduce((x, c) => x + c.amount, 0);
     const biaya = out.filter((c) => !c.cat.startsWith("Prive") && !c.advance_id).reduce((x, c) => x + c.amount, 0);
@@ -1403,6 +1422,7 @@ function dayDetailHtml(list, cf, a, b) {
         <table class="ledger">
           <tr><td>Penjualan tunai</td><td>${rp(tunai)}</td></tr>
           <tr><td>Penjualan QRIS</td><td>${rp(qris)}</td></tr>
+          ${Object.entries(lainBy).map(([m, v]) => `<tr><td>Penjualan ${esc(payName(m))}</td><td>${rp(v)}</td></tr>`).join("")}
           ${h.ready && h.hpp ? `<tr><td>Modal barang terjual (HPP)</td><td>− ${rp(h.hpp)}</td></tr>` : ""}
           <tr><td>Pengeluaran usaha</td><td>− ${rp(biaya)}</td></tr>
           <tr class="sum"><td>${laba >= 0 ? "Untung" : "Rugi"} hari ini</td><td>${rp(laba)}</td></tr>
@@ -1703,7 +1723,91 @@ function setFinTab(t) {
   $$("#finTabs button").forEach((b) => { b.classList.toggle("active", b.dataset.ftab === t); b.setAttribute("aria-selected", b.dataset.ftab === t); });
   $$("#pg-keuangan [data-fpart]").forEach((el) => (el.hidden = el.dataset.fpart !== t));
   if (t === "riwayat") renderHistory();
+  if (t === "bayar") renderPayMethods();
 }
+/* ---------- Metode pembayaran tambahan (migrasi 026) ---------- */
+const PM_SUGGEST = ["GrabFood", "ShopeeFood", "GoFood", "Transfer bank"];
+const pmList = () => (Array.isArray(shop.pay_methods) ? shop.pay_methods : []).map((m) => ({ ...m }));
+function renderPayMethods() {
+  setPayMethods(shop.pay_methods);
+  const all = pmList(), on = all.filter((m) => !m.off);
+  const fixed = (m, note) => `<div class="it catrow"><span class="pay pay-${m}">${ic(PAY[m].ic)}${PAY[m].label}</span><span class="grow"></span><span class="muted catn">${note}</span></div>`;
+  $("#pmRows").innerHTML = fixed("tunai", "bawaan · masuk laci") + fixed("qris", "bawaan · masuk rekening") + on.map((m, i) => `
+    <div class="it catrow">
+      <input class="in" value="${esc(m.name)}" maxlength="20" data-pmname="${esc(m.id)}" aria-label="Nama metode ${esc(m.name)}">
+      <button class="btn ghost small icon-only" data-pmup="${esc(m.id)}" ${i ? "" : "disabled"} aria-label="Naikkan ${esc(m.name)}">↑</button>
+      <button class="btn ghost small icon-only" data-pmdown="${esc(m.id)}" ${i < on.length - 1 ? "" : "disabled"} aria-label="Turunkan ${esc(m.name)}">↓</button>
+      <button class="btn ghost small icon-only" data-pmdel="${esc(m.id)}" aria-label="Hapus ${esc(m.name)}">${ic("x")}</button>
+    </div>`).join("");
+  const sug = PM_SUGGEST.filter((n) => !on.some((m) => m.name.toLowerCase() === n.toLowerCase()));
+  $("#pmSuggest").innerHTML = sug.length ? `<span class="muted" style="font-size:13px;align-self:center">Cepat:</span>` + sug.map((n) => `<button type="button" class="chip" data-pmsug="${esc(n)}">+ ${esc(n)}</button>`).join("") : "";
+  renderPayToday();
+}
+// Ringkasan penjualan hari ini per metode tambahan
+function renderPayToday() {
+  const box = $("#pmToday"), tx = (finData && finData.tx) || [];
+  const c = payCount(tx), rows = Object.entries(c.byLain).sort((a, b) => b[1] - a[1]);
+  box.hidden = !rows.length;
+  if (!rows.length) return;
+  const n = (m) => tx.filter((t) => t.method === m).length;
+  box.innerHTML = `<h3 style="margin:0 0 8px">Penjualan lewat aplikasi hari ini</h3><table class="ledger">${rows.map(([m, v]) =>
+    `<tr><td>${esc(payName(m))} <span class="muted">(${n(m)} transaksi)</span></td><td>${rp(v)}</td></tr>`).join("")}
+    <tr class="sum"><td>Total</td><td>${rp(c.lain)}</td></tr></table>
+    <p class="muted" style="font-size:13px;margin:8px 0 0">Sudah termasuk di Penjualan &amp; untung. Cocokkan dengan laporan pencairan di aplikasinya.</p>`;
+}
+async function savePayMethods(list, msg) {
+  $("#pmErr").textContent = "";
+  const { data, error } = await sb.from("stores").update({ pay_methods: list }).eq("id", shop.id).select().single();
+  if (error) {
+    $("#pmErr").textContent = /pay_methods|PGRST204|schema cache|column/i.test(error.message || "")
+      ? "Fitur ini butuh migrasi 026_metode_bayar.sql. Jalankan sekali di Supabase SQL Editor, lalu coba lagi."
+      : errMsg(error);
+    return false;
+  }
+  shop = data; renderPayMethods();
+  if (msg) toast(msg);
+  return true;
+}
+async function addPayMethod(name) {
+  name = (name || "").trim().replace(/\s+/g, " ");
+  if (!name) return ($("#pmErr").textContent = "Isi nama metode dulu.");
+  if (["tunai", "qris", "cash"].includes(name.toLowerCase())) return ($("#pmErr").textContent = "Tunai dan QRIS sudah ada.");
+  const all = pmList(), same = all.find((m) => m.name.toLowerCase() === name.toLowerCase());
+  if (same && !same.off) return ($("#pmErr").textContent = "Metode itu sudah ada.");
+  if (all.filter((m) => !m.off).length >= 10) return ($("#pmErr").textContent = "Maksimal 10 metode tambahan.");
+  if (same) { same.off = false; same.name = name; all.splice(all.indexOf(same), 1); all.push(same); }   // pernah dihapus: hidupkan lagi
+  else {
+    if (all.length >= 30) return ($("#pmErr").textContent = "Terlalu banyak metode yang pernah dibuat.");
+    let id; do { id = "m_" + Math.random().toString(36).slice(2, 8).replace(/[^a-z0-9]/g, "x").padEnd(6, "x"); } while (all.some((m) => m.id === id));
+    all.push({ id, name });
+  }
+  const btn = $("#pmAdd"); setBusy(btn, "...");
+  const ok = await savePayMethods(all, `${name} ditambahkan. Muncul di HP kasir.`);
+  setBusy(btn);
+  if (ok) $("#pmNew").value = "";
+}
+$("#pmForm").addEventListener("submit", (e) => { e.preventDefault(); addPayMethod($("#pmNew").value); });
+$("#pmSuggest").addEventListener("click", (e) => { const b = e.target.closest("[data-pmsug]"); if (b) addPayMethod(b.dataset.pmsug); });
+$("#pmRows").addEventListener("change", (e) => {
+  const inp = e.target.closest("[data-pmname]"); if (!inp) return;
+  const all = pmList(), m = all.find((x) => x.id === inp.dataset.pmname), name = inp.value.trim().replace(/\s+/g, " ");
+  if (!m || !name || name === m.name) return renderPayMethods();
+  if (["tunai", "qris"].includes(name.toLowerCase()) || all.some((x) => x !== m && !x.off && x.name.toLowerCase() === name.toLowerCase())) { $("#pmErr").textContent = "Nama itu sudah dipakai."; return renderPayMethods(); }
+  m.name = name; savePayMethods(all, "Nama diganti");
+});
+$("#pmRows").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-pmup],[data-pmdown],[data-pmdel]"); if (!b) return;
+  const all = pmList(), on = all.filter((m) => !m.off);
+  if (b.dataset.pmdel) {
+    const m = all.find((x) => x.id === b.dataset.pmdel);
+    if (!(await ask("Tombolnya hilang dari HP kasir. Penjualan lama tetap tercatat dengan nama ini.", { title: `Hapus ${m.name}?`, ok: "Hapus", danger: true }))) return;
+    m.off = true; return savePayMethods(all, `${m.name} dihapus`);
+  }
+  const id = b.dataset.pmup || b.dataset.pmdown, i = on.findIndex((m) => m.id === id), j = i + (b.dataset.pmup ? -1 : 1);
+  if (j < 0 || j >= on.length) return;
+  [on[i], on[j]] = [on[j], on[i]];
+  savePayMethods([...on, ...all.filter((m) => m.off)]);
+});
 $("#finTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-ftab]"); if (b) setFinTab(b.dataset.ftab); });
 async function renderFinance() {
   const a = dayKey(new Date()), b = a;   // Keuangan hanya hari ini; periode lain ada di Laporan
@@ -1715,12 +1819,13 @@ async function renderFinance() {
     renderCashSessions(a, b, finData.tx);
   } catch (e) { return errorInto(e, "finStats", "finCats", "finList"); }
   const { tx, cf } = finData;
-  renderBalance(); renderAdvances();
+  renderBalance(); renderAdvances(); if (finTab === "bayar") renderPayToday();
   const sTunai = tx.filter((t) => t.method === "tunai").reduce((s, t) => s + t.total, 0);
   const sQris = tx.filter((t) => t.method === "qris").reduce((s, t) => s + t.total, 0);
+  const sLain = tx.filter((t) => isExtraPay(t.method)).reduce((s, t) => s + t.total, 0);   // GrabFood dll. (026)
   const sum = (type, via) => cf.filter((c) => c.type === type && (!via || c.via === via)).reduce((s, c) => s + c.amount, 0);
   const masuk = sum("masuk"), keluar = sum("keluar");
-  const sales = sTunai + sQris;
+  const sales = sTunai + sQris + sLain;
   const kasTunai = sTunai + sum("masuk", "tunai") - sum("keluar", "tunai");
   const kasBank = sQris + sum("masuk", "bank") - sum("keluar", "bank");
   // kasbon (migrasi 012) bukan biaya usaha: uangnya kembali lewat pembayaran atau potong gaji
@@ -1736,6 +1841,7 @@ async function renderFinance() {
     <div class="split">
       <table class="ledger">
         <tr><td>Penjualan</td><td>${rp(sales)}</td></tr>
+        ${sLain ? `<tr><td class="muted" style="font-size:13px">&nbsp;&nbsp;termasuk lewat aplikasi</td><td class="muted" style="font-size:13px">${rp(sLain)}</td></tr>` : ""}
         ${h.ready ? `<tr><td>Modal barang terjual (HPP)</td><td>− ${rp(h.hpp)}</td></tr>` : ""}
         <tr><td>Pengeluaran usaha</td><td>− ${rp(opCost)}</td></tr>
         <tr class="sum"><td>${laba >= 0 ? "Untung bersih" : "Rugi"}</td><td>${rp(laba)}</td></tr>
@@ -1995,7 +2101,7 @@ function exportFinCsv() {
   const days = {};
   tx.forEach((t) => { const k = dayKey(t.time) + "|" + t.method; days[k] = (days[k] || 0) + t.total; });
   const rows = [];
-  Object.entries(days).forEach(([k, v]) => { const [d, m] = k.split("|"); rows.push([d, "Masuk", "Penjualan", m === "qris" ? "Rekening (QRIS)" : "Tunai", v, "", ""]); });
+  Object.entries(days).forEach(([k, v]) => { const [d, m] = k.split("|"); rows.push([d, "Masuk", "Penjualan", m === "qris" ? "Rekening (QRIS)" : payName(m), v, "", ""]); });
   cf.forEach((c) => rows.push([c.date, c.type === "masuk" ? "Masuk" : "Keluar", c.cat, c.via === "tunai" ? "Tunai" : "Rekening", c.type === "masuk" ? c.amount : "", c.type === "keluar" ? c.amount : "", c.note]));
   if (!rows.length) return toast("Tidak ada data di periode ini");
   rows.sort((x, y) => x[0].localeCompare(y[0])).forEach((r) => lines.push(r.map(q).join(";")));
@@ -2039,16 +2145,20 @@ function drawHistory(k = $("#histDate").value || dayKey(new Date())) {
   $("#histSplit").innerHTML = histData.length ? `<div class="card">${paySplit(payCount(histData))}</div>` : "";
   const q = ($("#histQ").value || "").trim().toLowerCase();
   const who = (t) => (memberNames && memberNames[t.created_by]) || "";
-  let shown = histFilter === "semua" ? histData : histFilter === "batal" ? histData.filter((t) => t.voided) : histData.filter((t) => t.method === histFilter && !t.voided);
+  const hasLain = PAY_EXTRA.length > 0 || histData.some((t) => isExtraPay(t.method));
+  $("#hfLain").hidden = !hasLain; $("#histFilter").classList.toggle("seg5", hasLain);
+  if (histFilter === "lain" && !hasLain) histFilter = "semua";
+  let shown = histFilter === "semua" ? histData : histFilter === "batal" ? histData.filter((t) => t.voided)
+    : histFilter === "lain" ? histData.filter((t) => isExtraPay(t.method) && !t.voided) : histData.filter((t) => t.method === histFilter && !t.voided);
   if (q) shown = shown.filter((t) => [t.no, who(t), t.employee_name, ...t.items.map((i) => i.name)].some((x) => String(x || "").toLowerCase().includes(q)));
   const valid = shown.filter((t) => !t.voided);
   const sum = valid.reduce((s, t) => s + t.total, 0);
-  const label = histFilter === "semua" ? "" : histFilter === "batal" ? " dibatalkan" : " " + PAY[histFilter].label;
+  const label = histFilter === "semua" ? "" : histFilter === "batal" ? " dibatalkan" : histFilter === "lain" ? " lewat aplikasi/lainnya" : " " + PAY[histFilter].label;
   const seen = histSeen && histSeen.day === k ? histSeen.ids : null;
   histSeen = { day: k, ids: new Set(histData.map((t) => t.id)) };
   const head = histFilter === "batal" ? `${shown.length} transaksi dibatalkan, senilai ${rp(shown.reduce((x, t) => x + t.total, 0))}` : `${valid.length} transaksi${label}, total ${rp(sum)}`;
   $("#histList").innerHTML = shown.length ? `<div class="muted" style="font-size:14px;padding-bottom:6px">${head}${q ? ` · cari "${esc(q)}"` : ""}</div>` + shown.map((t) => `
-    <div class="it ${t.voided ? "" : "m-" + t.method}${seen && !seen.has(t.id) ? " fresh" : ""}" data-tx="${t.id}" style="cursor:pointer">
+    <div class="it ${t.voided ? "" : "m-" + (isExtraPay(t.method) ? "lain" : t.method)}${seen && !seen.has(t.id) ? " fresh" : ""}" data-tx="${t.id}" style="cursor:pointer">
       <div class="grow">
         <div><b class="num">${fmtTime(t.time)}</b> <span class="muted" style="font-size:12px">${esc(t.no || "")}${who(t) ? " · " + esc(who(t)) : ""}${t.employee_name ? " · " + esc(t.employee_name) : ""}</span>${t.voided ? ` <span class="tag void">Dibatalkan</span>` : ""}</div>
         <div class="hist-items">${t.items.length ? t.items.map((i) => `<span><b class="num">${i.qty}×</b> ${esc(i.name)}</span>`).join("") : `<span class="muted">Tanpa rincian produk</span>`}</div>

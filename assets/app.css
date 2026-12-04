@@ -453,6 +453,18 @@ main:has(>#view-connect.active),main:has(>#view-auth.active){max-width:none;padd
 .pay .ic{width:14px;height:14px;stroke-width:2.2}
 .pay-tunai{background:var(--cash-soft);color:var(--cash)}
 .pay-qris{background:var(--qris-soft);color:var(--qris)}
+:root{--lain:#7a3d8c;--lain-soft:#f4eaf7}
+.pay-lain{background:var(--lain-soft);color:var(--lain)}
+.pbox-lain{grid-column:1/-1;background:var(--lain-soft);border-color:rgba(122,61,140,.14)}
+.pbox-lain .k{color:var(--lain)}
+.pbar.pbar3{display:flex;background:none;gap:2px}
+.pbar.pbar3 i{position:static;height:100%;border-radius:3px;min-width:0}
+.pbar.pbar3 i.t{background:var(--cash)} .pbar.pbar3 i.q{background:var(--qris)} .pbar.pbar3 i.o{background:var(--lain)}
+.pbar.pbar3 i[style*="width:0%"]{display:none}
+.list .it.m-lain{position:relative}
+.list .it.m-lain::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:3px;background:var(--lain)}
+.list .it[data-tx].m-lain::before{left:6px}
+.dot.lain{background:var(--lain)}
 .list .it.m-tunai,.list .it.m-qris{position:relative}
 .list .it.m-tunai::before,.list .it.m-qris::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:3px;background:var(--cash)}
 .list .it.m-qris::before{background:var(--qris)}
@@ -786,3 +798,7 @@ header.top .hdr-stat{margin-left:auto}
 /* Tab Keuangan: Hari ini / Kasbon / Riwayat */
 #finTabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
 #finTabs button{line-height:1.2;padding:4px 6px}
+@media (max-width:400px){#finTabs button{font-size:13.5px;padding:4px 2px}}
+.seg.seg5{grid-template-columns:repeat(5,1fr)}
+.seg.seg5 button{font-size:13.5px;padding:0 2px}
+#pmRows .pay{font-size:14px}

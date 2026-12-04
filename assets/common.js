@@ -38,6 +38,7 @@ const ICONS = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   chevron: '<path d="M6 9l6 6 6-6"/>',
   cash: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/>',
+  app: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
   qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5M20.5 14v.01M14 20.5h.01M17.5 18v2.5h3v-3"/>',
 };
 const ic = (name, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name] || ""}</svg>`;
@@ -51,21 +52,38 @@ function applyIcons(root = document) {
 
 /* ---------- Penanda cara bayar: Tunai (hijau, ikon uang) vs QRIS (biru, ikon QR) ---------- */
 const PAY = { tunai: { label: "Tunai", ic: "cash", where: "di laci" }, qris: { label: "QRIS", ic: "qr", where: "ke rekening" } };
+// Metode tambahan dari pemilik (migrasi 026), contoh GrabFood: [{id:"m_...", name, off}]
+let PAY_EXTRA = [];
+function setPayMethods(list) { PAY_EXTRA = Array.isArray(list) ? list.filter((m) => m && m.id && m.name) : []; }
+const isExtraPay = (m) => m !== "tunai" && m !== "qris";
+const payName = (m) => m === "qris" ? "QRIS" : m === "tunai" ? "Tunai" : ((PAY_EXTRA.find((x) => x.id === m) || {}).name || "Lainnya");
 const payTag = (m, voided) => voided ? `<span class="tag void">Batal</span>`
+  : isExtraPay(m) ? `<span class="pay pay-lain">${ic("app")}${esc(payName(m))}</span>`
   : `<span class="pay pay-${m === "qris" ? "qris" : "tunai"}">${ic(m === "qris" ? "qr" : "cash")}${m === "qris" ? "QRIS" : "Tunai"}</span>`;
-// Ringkasan dua kotak + batang perbandingan. c = {tunai, qris, nTunai?, nQris?}
+// Ringkasan kotak + batang perbandingan. c = {tunai, qris, lain?, nTunai?, nQris?, nLain?, byLain?}
 function paySplit(c) {
-  const all = c.tunai + c.qris, pt = all ? Math.round((c.tunai / all) * 100) : 0;
+  const lain = c.lain || 0, all = c.tunai + c.qris + lain;
+  const pc = (v) => (all ? Math.round((v / all) * 100) : 0), pt = pc(c.tunai), pq = lain ? pc(c.qris) : 100 - pt;
   const box = (m, v, n) => `<div class="pbox pbox-${m}"><div class="k">${ic(PAY[m].ic)}${PAY[m].label}<span>${PAY[m].where}</span></div>
     <div class="v num">${rp(v)}</div>${n != null ? `<div class="s">${n} transaksi</div>` : ""}</div>`;
-  return `<div class="paysplit">${box("tunai", c.tunai, c.nTunai)}${box("qris", c.qris, c.nQris)}
-    ${all ? `<div class="pbar" role="img" aria-label="Tunai ${pt} persen, QRIS ${100 - pt} persen"><i class="${pt > 0 && pt < 100 ? "mid" : ""}" style="width:${pt}%"></i></div>
-    <div class="pbar-l"><span>Tunai ${pt}%</span><span>QRIS ${100 - pt}%</span></div>` : ""}</div>`;
+  const by = Object.entries(c.byLain || {}).sort((a, b) => b[1] - a[1]).map(([m, v]) => `${esc(payName(m))} ${rp(v)}`).join(" · ");
+  const lainBox = lain ? `<div class="pbox pbox-lain"><div class="k">${ic("app")}Aplikasi &amp; lainnya<span>tidak masuk laci / QRIS</span></div>
+    <div class="v num">${rp(lain)}</div><div class="s">${c.nLain != null ? c.nLain + " transaksi" : ""}${by ? (c.nLain != null ? " · " : "") + by : ""}</div></div>` : "";
+  const bar = !all ? "" : lain
+    ? `<div class="pbar pbar3" role="img" aria-label="Tunai ${pt} persen, QRIS ${pq} persen, lainnya ${100 - pt - pq} persen"><i class="t" style="width:${pt}%"></i><i class="q" style="width:${pq}%"></i><i class="o" style="width:${100 - pt - pq}%"></i></div>
+    <div class="pbar-l"><span>Tunai ${pt}%</span><span>QRIS ${pq}%</span><span>Lainnya ${100 - pt - pq}%</span></div>`
+    : `<div class="pbar" role="img" aria-label="Tunai ${pt} persen, QRIS ${100 - pt} persen"><i class="${pt > 0 && pt < 100 ? "mid" : ""}" style="width:${pt}%"></i></div>
+    <div class="pbar-l"><span>Tunai ${pt}%</span><span>QRIS ${100 - pt}%</span></div>`;
+  return `<div class="paysplit">${box("tunai", c.tunai, c.nTunai)}${box("qris", c.qris, c.nQris)}${lainBox}${bar}</div>`;
 }
 const payCount = (list) => list.reduce((c, t) => {
-  if (!t.voided) { if (t.method === "qris") { c.qris += t.total; c.nQris++; } else { c.tunai += t.total; c.nTunai++; } }
+  if (!t.voided) {
+    if (t.method === "qris") { c.qris += t.total; c.nQris++; }
+    else if (t.method === "tunai") { c.tunai += t.total; c.nTunai++; }
+    else { c.lain += t.total; c.nLain++; c.byLain[t.method] = (c.byLain[t.method] || 0) + t.total; }
+  }
   return c;
-}, { tunai: 0, qris: 0, nTunai: 0, nQris: 0 });
+}, { tunai: 0, qris: 0, lain: 0, nTunai: 0, nQris: 0, nLain: 0, byLain: {} });
 
 /* ---------- Utilitas ---------- */
 const $ = (s) => document.querySelector(s);
@@ -218,7 +236,7 @@ function receiptHTML(shop, tx) {
     ${tx.items.map((i) => `<div>${esc(i.name)}</div><div class="l"><span>&nbsp;&nbsp;${i.qty} x ${i.price.toLocaleString("id-ID")}</span><span>${(i.qty * i.price).toLocaleString("id-ID")}</span></div>`).join("")}
     <hr>
     <div class="rc-tot"><div class="l"><b>TOTAL (${qty} item)</b><b>${rp(tx.total)}</b></div>
-    <div class="l"><span>Bayar (${tx.method === "qris" ? "QRIS" : "Tunai"})</span><span>${rp(tx.paid)}</span></div>
+    <div class="l"><span>Bayar (${esc(payName(tx.method))})</span><span>${rp(tx.paid)}</span></div>
     ${tx.method === "tunai" ? `<div class="l"><span>Kembali</span><span>${rp(tx.change)}</span></div>` : ""}</div>
     ${tx.voided ? `<hr><div class="c"><b>*** DIBATALKAN ***</b></div>` : ""}
     <hr class="dbl"><div class="c">${nl2br(o.footer)}</div>
@@ -235,7 +253,7 @@ function receiptText(shop, tx) {
   if (o.cashier && tx.employee_name) L.push(`Kasir: ${tx.employee_name}`);
   L.push("------------------");
   tx.items.forEach((i) => L.push(i.name, `  ${i.qty} x ${rp(i.price)} = ${rp(i.qty * i.price)}`));
-  L.push("------------------", `*TOTAL ${rp(tx.total)}*`, `Bayar (${tx.method === "qris" ? "QRIS" : "Tunai"}): ${rp(tx.paid)}`);
+  L.push("------------------", `*TOTAL ${rp(tx.total)}*`, `Bayar (${payName(tx.method)}): ${rp(tx.paid)}`);
   if (tx.method === "tunai") L.push(`Kembali: ${rp(tx.change)}`);
   if (tx.voided) L.push("DIBATALKAN");
   L.push("", o.footer);
