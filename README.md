@@ -44,6 +44,7 @@ Data disimpan di [Supabase](https://supabase.com) (paket gratis cukup). Aturan a
    - `022_kasir_buka_lagi.sql`: toko yang sudah ditutup hari ini bisa **dibuka lagi dari HP kasir** (dulu hanya pemilik).
    - `023_kasir_isi_laci_nanti.sql`: kalau toko sudah buka tapi uang laci awal belum diisi, HP kasir meminta penjaga **mengisinya sekali**; setelah itu hanya pemilik yang bisa mengubah.
    - `024_realtime_buka_tutup.sql`: buka/tutup toko dari HP kasir **langsung terlihat di admin** (tanpa ini tetap diperbarui tiap 10 detik).
+   - `025_tutup_hitung_uang.sql`: tutup toko dari HP kasir wajib **hitung uang** (laci & QRIS/transfer) + **catatan** kalau ada selisih; pemilik melihat hasilnya di Keuangan & Laporan.
 
 ### 3. Atur login
 Di **Authentication**:

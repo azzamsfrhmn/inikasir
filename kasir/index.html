@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=72">
+<link rel="stylesheet" href="../assets/app.css?v=73">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -233,6 +233,27 @@
   <button class="btn primary block" id="btnNewTx" style="margin-top:8px">Transaksi berikutnya</button>
 </div></div>
 
+<!-- Tutup toko: hitung uang dulu (migrasi 025) -->
+<div class="modal" id="mClose"><form class="box stack" id="closeForm" style="max-width:420px" autocomplete="off">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0">Tutup toko</h2><button type="button" class="btn ghost small" data-close="mClose">Batal</button></div>
+  <p class="lede" style="margin:0">Hitung uang dulu sebelum menutup toko. Hasilnya dikirim ke pemilik.</p>
+  <div class="cl-field">
+    <label class="f" for="clsCash">Uang tunai di laci (hasil hitung)</label>
+    <input class="in num" id="clsCash" inputmode="numeric" placeholder="0" style="font-size:20px;font-weight:700">
+    <div class="cl-cmp" id="clsCashCmp"></div>
+  </div>
+  <div class="cl-field">
+    <label class="f" for="clsBank">Uang masuk QRIS / transfer hari ini</label>
+    <input class="in num" id="clsBank" inputmode="numeric" placeholder="0" style="font-size:20px;font-weight:700">
+    <div class="cl-cmp" id="clsBankCmp"></div>
+    <small class="muted" style="font-size:12px">Cek total uang masuk hari ini di HP / aplikasi bank atau QRIS.</small>
+  </div>
+  <div><label class="f" for="clsNote">Catatan <span id="clsNoteReq" class="muted">(opsional)</span></label>
+    <textarea class="in" id="clsNote" rows="3" maxlength="300" placeholder="Contoh: kurang Rp5.000, tadi dipakai beli plastik lupa dicatat"></textarea></div>
+  <div class="err" id="clsErr"></div>
+  <button class="btn primary block" id="clsGo" style="min-height:50px;font-size:16px">Tutup toko</button>
+</form></div>
+
 <!-- Printer thermal (pengaturan disimpan di HP ini) -->
 <div class="modal" id="mPrinter"><div class="box stack" style="max-width:420px">
   <div class="row" style="justify-content:space-between"><h2 style="margin:0">Printer struk</h2><button class="btn ghost small" data-close="mPrinter">Tutup</button></div>
@@ -320,10 +341,10 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=72"></script>
+<script src="../config.js?v=73"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=72"></script>
-<script src="../assets/thermal.js?v=72"></script>
+<script src="../assets/common.js?v=73"></script>
+<script src="../assets/thermal.js?v=73"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -456,13 +477,47 @@ $("#waitReopen").addEventListener("click", async () => {
 async function closeStore() {
   if (queue.length) { flushQueue(); return toast("Masih ada catatan yang belum terkirim. Tunggu sinyal lalu coba lagi."); }
   if (cart.length) return toast("Masih ada pesanan di keranjang. Selesaikan atau kosongkan dulu.");
-  if (!(await ask("HP kasir berhenti jualan sampai toko dibuka lagi, dan laporan hari ini muncul di admin.", { title: "Tutup toko hari ini?", ok: "Tutup toko" }))) return;
-  const { error } = await sb.rpc("close_today", { p_store: storeId });
-  if (error) return toast(isNetworkError(error) ? "Tidak ada sinyal. Coba lagi sebentar." : errMsg(error));
+  await loadTodayCash();   // angka terbaru dari server sebagai pembanding
+  ["#clsCash", "#clsBank", "#clsNote"].forEach((id) => ($(id).value = ""));
+  $("#clsErr").textContent = ""; closeCompare();
+  openModal("mClose"); setTimeout(() => $("#clsCash").focus(), 60);
+}
+// Bandingkan hasil hitung dengan catatan aplikasi; ada selisih -> catatan wajib
+function closeCompare() {
+  const tc = todayCash && todayCash.day === dayKey(new Date()) ? todayCash : null;
+  const cmp = (inp, out, expected) => {
+    const v = $(inp).value.trim(), el = $(out);
+    if (expected == null) { el.innerHTML = ""; return 0; }
+    if (v === "") { el.className = "cl-cmp"; el.innerHTML = `Menurut catatan: <b>${rp(expected)}</b>`; return 0; }
+    const d = parseNum(v) - expected;
+    el.className = "cl-cmp " + (d === 0 ? "ok" : "bad");
+    el.innerHTML = `Menurut catatan: <b>${rp(expected)}</b> · ${d === 0 ? "Pas" : (d < 0 ? "Kurang " : "Lebih ") + rp(Math.abs(d))}`;
+    return d;
+  };
+  const d1 = cmp("#clsCash", "#clsCashCmp", tc ? tc.cash : null);
+  const d2 = cmp("#clsBank", "#clsBankCmp", tc && tc.bankIn != null ? tc.bankIn : null);
+  const need = d1 !== 0 || d2 !== 0;
+  $("#clsNoteReq").textContent = need ? "(wajib, ada selisih)" : "(opsional)";
+  $("#clsNoteReq").className = need ? "cl-req" : "muted";
+  return need;
+}
+["#clsCash", "#clsBank"].forEach((id) => $(id).addEventListener("input", closeCompare));
+$("#closeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const c = $("#clsCash").value.trim(), b = $("#clsBank").value.trim(), note = $("#clsNote").value.trim();
+  if (c === "" || b === "") return ($("#clsErr").textContent = "Isi uang di laci dan uang masuk QRIS/transfer (isi 0 kalau tidak ada).");
+  if (closeCompare() && !note) { $("#clsErr").textContent = "Ada selisih. Tulis catatan penjelasannya dulu."; return $("#clsNote").focus(); }
+  $("#clsErr").textContent = "";
+  const btn = $("#clsGo"); btn.disabled = true; btn.textContent = "Menutup...";
+  let { error } = await sb.rpc("close_today", { p_store: storeId, p_cash: parseNum(c), p_bank: parseNum(b), p_note: note });
+  if (error && isMissingFn(error)) ({ error } = await sb.rpc("close_today", { p_store: storeId }));   // 025 belum dipasang
+  btn.disabled = false; btn.textContent = "Tutup toko";
+  if (error) return ($("#clsErr").textContent = isNetworkError(error) ? "Tidak ada sinyal. Coba lagi sebentar." : errMsg(error));
+  closeModal("mClose");
   closedWhy = "tutup"; closedDay = dayKey(new Date());
   local.set("inikasir-kasir-closed", closedDay); local.set("inikasir-kasir-closedwhy", closedWhy);
-  renderWait(); gate(); toast("Toko ditutup. Terima kasih!");
-}
+  renderWait(); gate(); toast("Toko ditutup. Hasil hitung terkirim ke pemilik.");
+});
 $("#kasBox").addEventListener("click", (e) => { if (e.target.closest("#btnCloseStore")) closeStore(); });
 $("#waitCheck").addEventListener("click", async () => {
   const b = $("#waitCheck"); b.disabled = true; b.textContent = "Mengecek...";
@@ -516,7 +571,7 @@ async function loadTodayCash() {
   if (!sb || !storeId) return;
   const { data, error } = await sb.rpc("today_cash", { p_store: storeId });
   if (error) { if (!isNetworkError(error)) todayCash = null; }   // 015 belum dipasang
-  else todayCash = { day: String(data.day).slice(0, 10), cash: data.cash, bank: data.bank, laciSet: data.laci_set !== false };   // laci_set dari 023
+  else todayCash = { day: String(data.day).slice(0, 10), cash: data.cash, bank: data.bank, laciSet: data.laci_set !== false, bankIn: data.bank_in };   // laci_set 023, bank_in 025
   // uang laci awal belum diisi (023): kunci dashboard sampai diisi; sudah diisi: lepas
   const onWait = $("#view-wait").classList.contains("active");
   if (laciNeeded() ? !onWait && !closedToday() : onWait && waitMode === "laci") gate();
@@ -1324,7 +1379,7 @@ $("#mmQty").addEventListener("keydown", (e) => { if (e.key === "Enter") submitMa
 $("#stGo").onclick = submitStart;
 $("#stPin").addEventListener("keydown", (e) => { if (e.key === "Enter") submitStart(); });
 $("#stCash").addEventListener("keydown", (e) => { if (e.key === "Enter") submitStart(); });
-bindMoneyInput($("#stCash")); bindMoneyInput($("#enCash")); bindMoneyInput($("#coAmt")); bindMoneyInput($("#opCash")); bindMoneyInput($("#waitCash"));
+bindMoneyInput($("#stCash")); bindMoneyInput($("#enCash")); bindMoneyInput($("#coAmt")); bindMoneyInput($("#opCash")); bindMoneyInput($("#waitCash")); bindMoneyInput($("#clsCash")); bindMoneyInput($("#clsBank"));
 $("#waitCash").addEventListener("keydown", (e) => { if (e.key === "Enter") openStore(); }); bindMoneyInput($("#clCash"));
 $("#coGo").onclick = submitCashOut;
 $("#btnEndShift").onclick = openEndShift;
