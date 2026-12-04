@@ -735,3 +735,5 @@ header.top .hdr-stat{margin-left:auto}
 .receipt hr.dbl{border-top:3px double #999}
 .receipt .kv{display:flex}
 .receipt .kv>span:first-child{width:8ch;flex:none}
+.receipt .rc-tot{line-height:1.9;padding:4px 0}
+.receipt .rc-tot>.l:first-child{margin-bottom:4px}

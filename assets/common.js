@@ -217,9 +217,9 @@ function receiptHTML(shop, tx) {
     <hr>
     ${tx.items.map((i) => `<div>${esc(i.name)}</div><div class="l"><span>&nbsp;&nbsp;${i.qty} x ${i.price.toLocaleString("id-ID")}</span><span>${(i.qty * i.price).toLocaleString("id-ID")}</span></div>`).join("")}
     <hr>
-    <div class="l"><b>TOTAL (${qty} item)</b><b>${rp(tx.total)}</b></div>
+    <div class="rc-tot"><div class="l"><b>TOTAL (${qty} item)</b><b>${rp(tx.total)}</b></div>
     <div class="l"><span>Bayar (${tx.method === "qris" ? "QRIS" : "Tunai"})</span><span>${rp(tx.paid)}</span></div>
-    ${tx.method === "tunai" ? `<div class="l"><span>Kembali</span><span>${rp(tx.change)}</span></div>` : ""}
+    ${tx.method === "tunai" ? `<div class="l"><span>Kembali</span><span>${rp(tx.change)}</span></div>` : ""}</div>
     ${tx.voided ? `<hr><div class="c"><b>*** DIBATALKAN ***</b></div>` : ""}
     <hr class="dbl"><div class="c">${nl2br(o.footer)}</div>
   </div>`;

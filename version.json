@@ -1,7 +1,7 @@
 {
-  "version": "1.47",
+  "version": "1.48",
   "date": "2026-12-04",
   "notes": [
-    "Struk thermal lebih rapi: nama toko huruf besar, No & Tanggal sejajar, TOTAL dengan jumlah item, Bayar (Tunai/QRIS), garis ganda pembatas."
+    "Bagian TOTAL di struk lebih lega, tidak nempel lagi."
   ]
 }

@@ -97,9 +97,13 @@ const Thermal = (() => {
     tx.items.forEach((i) => { wrap(i.name, W).forEach((l) => p.line(l)); p.line(lr(`  ${i.qty} x ${num(i.price)}`, num(i.qty * i.price), W)); });
     p.line(hr);
     const qty = tx.items.reduce((s, i) => s + i.qty, 0);
+    // bagian total diberi jarak antarbaris lebih lega (ESC 3 n) dan jeda setelah TOTAL (ESC J n)
+    p.raw(0x1b, 0x4a, 8).raw(0x1b, 0x33, 48);
     p.bold(1).line(lr(`TOTAL (${qty} item)`, "Rp" + num(tx.total), W)).bold(0);
+    p.raw(0x1b, 0x4a, 10);
     p.line(lr(`Bayar (${tx.method === "qris" ? "QRIS" : "Tunai"})`, "Rp" + num(tx.paid), W));
     if (tx.method === "tunai") p.line(lr("Kembali", "Rp" + num(tx.change), W));
+    p.raw(0x1b, 0x32);   // kembali ke jarak baris normal
     if (tx.voided) p.line(hr).align("c").bold(1).line("*** DIBATALKAN ***").bold(0).align("l");
     p.line(dbl).align("c");
     wrap(o.footer, W).forEach((l) => p.line(l));
