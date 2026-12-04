@@ -1,8 +1,7 @@
 {
-  "version": "1.61",
+  "version": "1.62",
   "date": "2026-12-05",
   "notes": [
-    "Metode pembayaran tambahan (misalnya GrabFood, ShopeeFood) di Keuangan > Pembayaran, langsung muncul di HP kasir",
-    "Tab Riwayat transaksi sekarang bernama Riwayat"
+    "Tombol metode bayar baru (GrabFood dll.) langsung muncul saat layar Pembayaran dibuka di HP kasir"
   ]
 }
