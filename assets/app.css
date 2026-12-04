@@ -844,3 +844,19 @@ header.top .hdr-stat{margin-left:auto}
 @media (min-width:640px){.bal .app{grid-column:auto}.bal .tot{grid-column:1/-1}}
 .bal small span{display:inline;white-space:nowrap;font-size:inherit;font-weight:500;color:inherit}
 .fin-add{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+
+/* ---------- Rincian belanja (1.67) ---------- */
+.rb-list{display:flex;flex-direction:column;gap:10px;margin-bottom:8px}
+.rb-row{display:grid;grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr) 44px;grid-template-areas:"n n n x" "q u p p" "t t t t";gap:6px 8px;padding:10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--sunk)}
+.rb-row [data-rn]{grid-area:n} .rb-row [data-rdel]{grid-area:x;justify-self:end}
+.rb-row [data-rq]{grid-area:q} .rb-row [data-ru]{grid-area:u} .rb-row [data-rp]{grid-area:p}
+.rb-row .in{min-height:44px;padding:8px 12px;background:var(--card)}
+.rb-row [data-ru][readonly]{background:transparent;border-color:transparent;color:var(--muted)}
+.rb-row .rb-note{grid-area:t;font-size:12.5px;color:var(--leaf)}
+#exAmt.rb-auto{background:var(--leaf-soft);color:var(--leaf-ink);border-color:transparent}
+.cf-items{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:6px}
+.cf-items>span{font-size:12.5px;background:var(--sunk);border-radius:6px;padding:3px 8px}
+.buy-head{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.buy-head>div{background:var(--sunk);border-radius:var(--r-sm);padding:10px 12px;min-width:0}
+.buy-head span{display:block;font-size:12.5px;color:var(--muted);font-weight:600}
+.buy-head b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em;margin-top:2px}

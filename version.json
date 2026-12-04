@@ -1,7 +1,8 @@
 {
-  "version": "1.66",
+  "version": "1.67",
   "date": "2026-12-05",
   "notes": [
-    "Metode bayar baru dari pemilik langsung muncul di HP kasir tanpa muat ulang (butuh migrasi 027)"
+    "Belanja di HP kasir bisa ditulis per barang (bawang, cabai, bumbu sambal, dll.), total terhitung otomatis",
+    "Laporan > Uang: Modal belanja per barang dan persennya dibanding penjualan"
   ]
 }
