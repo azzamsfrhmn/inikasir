@@ -39,6 +39,7 @@ Data disimpan di [Supabase](https://supabase.com) (paket gratis cukup). Aturan a
    - `017_harga_bahan.sql`: belanja bahan di HP kasir **sekaligus menambah stok bahan**, dan harga belinya tercatat. Admin melihat **harga terakhir per kg/pcs** tiap bahan.
    - `018_tutup_toko.sql`: **Tutup toko** di akhir hari (dari admin Keuangan atau HP kasir). Setelah tutup HP kasir terkunci sampai besok dan **data hari ini baru muncul di Laporan**. Pemilik bisa Buka lagi.
    - `019_info_perangkat.sql`: daftar HP kasir di Admin, Akun menampilkan **jenis perangkatnya** (contoh Redmi Note 8 · Android 11 · Chrome).
+   - `020_kasir_buka_toko.sql`: penjaga bisa **buka toko sendiri** dari HP kasir tanpa menunggu pemilik mengisi uang awal; uang awal tetap diisi pemilik kapan saja.
 
 ### 3. Atur login
 Di **Authentication**:

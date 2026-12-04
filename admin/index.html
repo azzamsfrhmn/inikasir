@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=66">
+<link rel="stylesheet" href="../assets/app.css?v=67">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -730,9 +730,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=66"></script>
+<script src="../config.js?v=67"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=66"></script>
+<script src="../assets/common.js?v=67"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -1740,8 +1740,10 @@ async function renderBalance() {
   ]);
   if (op.error || tx.error || cf.error) { card.hidden = true; return; }   // migrasi 014 belum dipasang
   card.hidden = false;
-  const set = !!op.data, closed = set && "closed_at" in op.data ? op.data.closed_at : null;
-  const canClose = set && op.data && "closed_at" in op.data;   // migrasi 018 sudah dipasang
+  const row0 = op.data, closed = row0 && "closed_at" in row0 ? row0.closed_at : null;
+  const set = !!row0 && row0.amount_set !== false;            // uang awal sudah diisi pemilik
+  const byKasir = !!row0 && row0.amount_set === false;         // toko dibuka dari HP kasir, uang awal belum diisi (020)
+  const canClose = !!row0 && "closed_at" in row0;   // toko sudah dibuka & migrasi 018 sudah dipasang
   todayClosed = !!closed;
   const open = set ? op.data.cash : 0, openB = set ? op.data.bank : 0;
   const sale = (m) => tx.data.filter((t) => t.method === m).reduce((x, t) => x + t.total, 0);
@@ -1752,7 +1754,9 @@ async function renderBalance() {
   const row = (label, v, sign) => `<tr><td>${label}</td><td class="num">${sign}${rp(v)}</td></tr>`;
   card.innerHTML = `<div class="row" style="margin-bottom:8px"><h3 class="grow" style="margin:0">Kas hari ini</h3>
       <button class="btn ${set ? "ghost" : "primary"} small" id="btnBal">${set ? "Ubah uang awal" : "Isi uang awal"}</button></div>
-    ${set ? "" : `<div class="note" style="margin-bottom:10px">Uang awal hari ini belum diisi. Hitung uang di laci dan cek saldo rekening saat buka, lalu ketuk <b>Isi uang awal</b>.</div>`}
+    ${set ? "" : byKasir
+      ? `<div class="note" style="margin-bottom:10px">Toko dibuka ${row0.opened_by ? "oleh <b>" + esc(row0.opened_by) + "</b> " : ""}${row0.opened_at ? "jam " + fmtTime(row0.opened_at) : "dari HP kasir"}. Uang awal laci & rekening belum diisi, ketuk <b>Isi uang awal</b> supaya hitungan kas tepat.</div>`
+      : `<div class="note" style="margin-bottom:10px">Toko belum dibuka hari ini. Penjaga bisa menekan <b>Buka toko</b> di HP kasir, atau ketuk <b>Isi uang awal</b> di sini.</div>`}
     <div class="bal">
       <div><span>${ic("cash")}Di laci</span><b class="num">${rp(laci)}</b></div>
       <div><span>${ic("qr")}Di rekening</span><b class="num">${rp(rek)}</b></div>
@@ -1773,7 +1777,7 @@ async function renderBalance() {
     ${!canClose ? "" : closed
       ? `<div class="store-closed"><span>Toko ditutup ${fmtTime(closed)}${op.data.closed_by ? " oleh " + esc(op.data.closed_by) : ""}. Laporan hari ini sudah muncul.</span><button class="btn ghost small" id="btnReopen">Buka lagi</button></div>`
       : `<div class="store-close"><span>Selesai jualan hari ini? Tutup toko supaya laporan hari ini muncul. Penjaga juga bisa menutup dari HP kasir.</span><button class="btn primary small" id="btnCloseStore">Tutup toko</button></div>`}`;
-  balData = { set, open, openB };
+  balData = { set, open, openB, exists: !!row0, flag: !!row0 && "amount_set" in row0 };
   applyIcons(card);
 }
 let balData = null, todayClosed = null;   // null = belum diketahui / fitur tutup toko belum ada
@@ -1804,7 +1808,12 @@ function openBal() {
 async function saveBal() {
   if ($("#blCash").value.trim() === "" || $("#blBank").value.trim() === "") return ($("#blErr").textContent = "Isi keduanya (isi 0 kalau kosong).");
   const btn = $("#blSave"); setBusy(btn, "Menyimpan...");
-  const { error } = await sb.from("daily_openings").upsert({ store_id: shop.id, day: dayKey(new Date()), cash: parseNum($("#blCash").value), bank: parseNum($("#blBank").value), set_at: new Date().toISOString() });
+  const rec = { store_id: shop.id, day: dayKey(new Date()), cash: parseNum($("#blCash").value), bank: parseNum($("#blBank").value), set_at: new Date().toISOString() };
+  if (balData && balData.flag) rec.amount_set = true;   // kolom dari migrasi 020
+  // toko sudah dibuka (oleh kasir atau sebelumnya): ubah barisnya, kalau belum ada: buat baru
+  const { error } = balData && balData.exists
+    ? await sb.from("daily_openings").update({ cash: rec.cash, bank: rec.bank, set_at: rec.set_at, ...(balData.flag ? { amount_set: true } : {}) }).eq("store_id", shop.id).eq("day", rec.day)
+    : await sb.from("daily_openings").upsert(rec);
   setBusy(btn);
   if (error) return ($("#blErr").textContent = errMsg(error));
   closeModal("mBal"); renderBalance(); toast("Uang awal tersimpan. HP kasir bisa mulai jualan");

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=66">
+<link rel="stylesheet" href="../assets/app.css?v=67">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -97,9 +97,10 @@
       <svg class="ic" viewBox="0 0 24 24" style="width:40px;height:40px;margin:0 auto;color:var(--leaf)" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
       <div>
         <h2 id="waitTitle">Toko belum dibuka</h2>
-        <p class="lede" id="waitText">Pemilik belum mengisi uang awal hari ini. Minta pemilik membuka <b>Admin, Keuangan, Isi uang awal</b>. Halaman ini terbuka sendiri setelah diisi.</p>
+        <p class="lede" id="waitText"></p>
       </div>
-      <button class="btn primary block" id="waitCheck">Cek lagi</button>
+      <button class="btn primary block" id="waitOpen">Buka toko</button>
+      <button class="btn ghost block" id="waitCheck">Cek lagi</button>
       <p class="muted" id="waitInfo" style="margin:0;font-size:13px"></p>
     </div>
   </section>
@@ -315,10 +316,10 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=66"></script>
+<script src="../config.js?v=67"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=66"></script>
-<script src="../assets/thermal.js?v=66"></script>
+<script src="../assets/common.js?v=67"></script>
+<script src="../assets/thermal.js?v=67"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -391,9 +392,24 @@ function renderWait() {
   const tutup = closedWhy === "tutup";
   $("#waitTitle").textContent = tutup ? "Toko sudah tutup" : "Toko belum dibuka";
   $("#waitText").innerHTML = tutup
-    ? "Jualan hari ini sudah selesai. Terima kasih! Besok HP ini terbuka lagi setelah pemilik mengisi uang awal."
-    : "Pemilik belum mengisi uang awal hari ini. Minta pemilik membuka <b>Admin, Keuangan, Isi uang awal</b>. Halaman ini terbuka sendiri setelah diisi.";
+    ? "Jualan hari ini sudah selesai. Terima kasih! Besok tekan <b>Buka toko</b> lagi untuk mulai jualan."
+    : "Tekan <b>Buka toko</b> untuk mulai jualan hari ini. Uang awal di laci diisi pemilik di admin, tidak perlu ditunggu.";
+  $("#waitOpen").hidden = tutup;
+  $("#waitCheck").hidden = !tutup;
 }
+// Buka toko dari HP kasir (migrasi 020), tanpa menunggu pemilik mengisi uang awal
+async function openStore() {
+  const b = $("#waitOpen"); b.disabled = true; b.textContent = "Membuka...";
+  try {
+    const { data, error } = await sb.rpc("open_today", { p_store: storeId });
+    if (error) return toast(isNetworkError(error) ? "Tidak ada sinyal. Coba lagi sebentar." : isMissingFn(error) ? "Minta pemilik membuka toko dari admin (pembaruan database 020 belum dipasang)." : errMsg(error));
+    closedWhy = data.status === "tutup" ? "tutup" : "belum"; closedDay = data.status === "buka" ? null : dayKey(new Date());
+    local.set("inikasir-kasir-closed", closedDay); local.set("inikasir-kasir-closedwhy", closedWhy);
+    renderWait(); gate(); loadTodayCash();
+    toast(data.status === "buka" ? "Toko dibuka. Selamat jualan!" : "Toko sudah ditutup hari ini. Hanya pemilik yang bisa membuka lagi.");
+  } finally { b.disabled = false; b.textContent = "Buka toko"; }
+}
+$("#waitOpen").addEventListener("click", openStore);
 // Tutup toko dari HP kasir (migrasi 018)
 async function closeStore() {
   if (queue.length) { flushQueue(); return toast("Masih ada catatan yang belum terkirim. Tunggu sinyal lalu coba lagi."); }
