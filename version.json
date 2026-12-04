@@ -1,7 +1,7 @@
 {
-  "version": "1.64",
+  "version": "1.65",
   "date": "2026-12-05",
   "notes": [
-    "Penjualan GrabFood, ShopeeFood, dll. tampil dengan nama metodenya masing-masing di Keuangan"
+    "Keuangan Hari ini dirombak: untung hari ini di paling atas, penjualan per cara bayar, posisi uang (laci, rekening, GrabFood) dengan hitungan yang bisa dibuka"
   ]
 }

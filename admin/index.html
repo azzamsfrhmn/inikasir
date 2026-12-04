@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=81">
+<link rel="stylesheet" href="../assets/app.css?v=82">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -267,8 +267,9 @@
         <div><label class="f" for="finTo">Sampai</label><input type="date" class="in" id="finTo"></div>
       </div>
     </div>
+    <div id="finState"></div>
+    <div class="card fs-card" id="finStats" style="margin-bottom:12px" hidden></div>
     <div class="card" id="balCard" style="margin-bottom:12px" hidden></div>
-    <div class="card" id="finStats" style="margin-bottom:12px" hidden></div>
     <div class="card" id="kasCard" style="margin-bottom:12px" hidden>
       <h3>Kas harian</h3>
       <p class="muted chart-sub">Dari tombol buka &amp; tutup kasir di HP kasir. Seharusnya = kas awal + penjualan tunai selama kasir buka. Penjaga tidak melihat angka ini.</p>
@@ -277,10 +278,10 @@
     </div>
     <div id="finCats" hidden></div>
     <div class="card">
-      <div class="row wrap" style="margin-bottom:6px">
-        <h3 class="grow" style="min-width:120px">Catatan kas hari ini</h3>
-        <button class="btn danger small" data-addfin="keluar">Catat pengeluaran</button>
-        <button class="btn ghost small" data-addfin="masuk">Catat pemasukan</button>
+      <h3 style="margin:0 0 10px">Pengeluaran &amp; pemasukan</h3>
+      <div class="fin-add">
+        <button class="btn danger" data-addfin="keluar" data-ic="plus">Pengeluaran</button>
+        <button class="btn ghost" data-addfin="masuk" data-ic="plus">Pemasukan</button>
       </div>
       <div class="list" id="finList"></div>
       <p class="muted" style="font-size:13px;margin:12px 0 0">Untung, uang keluar per jenis, dan catatan hari-hari sebelumnya ada di menu <b>Laporan</b>.</p>
@@ -757,9 +758,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=81"></script>
+<script src="../config.js?v=82"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=81"></script>
+<script src="../assets/common.js?v=82"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -1820,41 +1821,47 @@ async function renderFinance() {
   } catch (e) { return errorInto(e, "finStats", "finCats", "finList"); }
   const { tx, cf } = finData;
   renderBalance(); renderAdvances(); if (finTab === "bayar") renderPayToday();
-  const sTunai = tx.filter((t) => t.method === "tunai").reduce((s, t) => s + t.total, 0);
-  const sQris = tx.filter((t) => t.method === "qris").reduce((s, t) => s + t.total, 0);
-  const sLain = tx.filter((t) => isExtraPay(t.method)).reduce((s, t) => s + t.total, 0);   // GrabFood dll. (026)
-  const sum = (type, via) => cf.filter((c) => c.type === type && (!via || c.via === via)).reduce((s, c) => s + c.amount, 0);
+  const byM = {};
+  tx.forEach((t) => (byM[t.method] = (byM[t.method] || 0) + t.total));
+  const sales = tx.reduce((x, t) => x + t.total, 0);
+  const sum = (type, via) => cf.filter((c) => c.type === type && (!via || c.via === via)).reduce((x, c) => x + c.amount, 0);
   const masuk = sum("masuk"), keluar = sum("keluar");
-  const sales = sTunai + sQris + sLain;
-  const kasTunai = sTunai + sum("masuk", "tunai") - sum("keluar", "tunai");
-  const kasBank = sQris + sum("masuk", "bank") - sum("keluar", "bank");
-  // kasbon (migrasi 012) bukan biaya usaha: uangnya kembali lewat pembayaran atau potong gaji
-  const advOut = cf.filter((c) => c.type === "keluar" && c.advance_id).reduce((s, c) => s + c.amount, 0);
-  const opCost = cf.filter((c) => c.type === "keluar" && !c.cat.startsWith("Prive") && !c.advance_id).reduce((s, c) => s + c.amount, 0);
+  // kasbon (migrasi 012) & ambil pribadi bukan biaya usaha
+  const advOut = cf.filter((c) => c.type === "keluar" && c.advance_id).reduce((x, c) => x + c.amount, 0);
+  const opRows = cf.filter((c) => c.type === "keluar" && !c.cat.startsWith("Prive") && !c.advance_id);
+  const opCost = opRows.reduce((x, c) => x + c.amount, 0);
   const prive = keluar - opCost - advOut;
   const h = hppOf(tx);
-  const laba = sales - h.hpp - opCost;
-  const period = a === b ? fmtDateShort(a) : `${fmtDateShort(a)} sampai ${fmtDateShort(b)}`;
+  const laba = sales - (h.hpp || 0) - opCost;
+  const nOut = opRows.length;
+  // porsi penjualan per cara bayar (urutan tetap: Tunai, QRIS, lalu metode tambahan)
+  const order = ["tunai", "qris", ...PAY_EXTRA.map((m) => m.id), ...Object.keys(byM).filter((m) => isExtraPay(m) && !PAY_EXTRA.some((x) => x.id === m))];
+  const mix = order.filter((m, i) => byM[m] && order.indexOf(m) === i).map((m) => ({ m, v: byM[m], cls: m === "tunai" ? "tunai" : m === "qris" ? "qris" : "lain",
+    where: m === "tunai" ? "masuk laci" : m === "qris" ? "masuk rekening" : "dibayar aplikasi" }));
+  const pct = (v) => (sales ? Math.round((v / sales) * 100) : 0);
+  const time = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }).replace(".", ":");
+  $("#finStats").hidden = false;
   $("#finStats").innerHTML = `
-    <div class="lead"><div class="k">${laba >= 0 ? "Untung bersih" : "Rugi"} ${period}</div>
-      <div class="v num ${laba >= 0 ? "" : "amt-out"}">${rp(Math.abs(laba))}</div></div>
-    <div class="split">
-      <table class="ledger">
-        <tr><td>Penjualan</td><td>${rp(sales)}</td></tr>
-        ${sLain ? `<tr><td class="muted" style="font-size:13px">&nbsp;&nbsp;termasuk ${esc([...new Set(tx.filter((t) => isExtraPay(t.method)).map((t) => payName(t.method)))].join(", "))}</td><td class="muted" style="font-size:13px">${rp(sLain)}</td></tr>` : ""}
-        ${h.ready ? `<tr><td>Modal barang terjual (HPP)</td><td>− ${rp(h.hpp)}</td></tr>` : ""}
-        <tr><td>Pengeluaran usaha</td><td>− ${rp(opCost)}</td></tr>
-        <tr class="sum"><td>${laba >= 0 ? "Untung bersih" : "Rugi"}</td><td>${rp(laba)}</td></tr>
-      </table>
-      ${a === b && a === dayKey(new Date()) ? "" : `<div>
-        <table class="ledger">
-          <tr><td>Tunai bersih periode ini</td><td>${rp(kasTunai)}</td></tr>
-          <tr><td>Rekening bersih periode ini</td><td>${rp(kasBank)}</td></tr>
-        </table>
-        <p class="muted" style="font-size:13px;margin:8px 0 0">Tambahan uang tunai dan rekening selama periode ini, belum termasuk uang awal. Angka ini menghitung penjualan, pemasukan lain${masuk ? ` (${rp(masuk)})` : ""}, dan semua pengeluaran${prive ? `, termasuk ambil pribadi ${rp(prive)}` : ""}${advOut ? `${prive ? " dan" : ", termasuk"} kasbon ${rp(advOut)}` : ""} di periode ini.</p>
-      </div>`}
+    <div class="fs-top">
+      <div class="fs-k">${laba >= 0 ? "Untung hari ini" : "Rugi hari ini"}<span>sampai jam ${time}</span></div>
+      <div class="fs-v num ${laba < 0 ? "neg" : ""}">${laba < 0 ? "−" : ""}${rp(Math.abs(laba))}</div>
+      <div class="fs-eq num">Penjualan ${rp(sales)}${h.hpp ? ` − modal barang ${rp(h.hpp)}` : ""} − pengeluaran ${rp(opCost)}</div>
     </div>
-    ${hppNote(h) ? `<p class="muted" style="font-size:13px;margin:10px 0 0">${hppNote(h)}</p>` : ""}`;
+    <div class="fs-tiles">
+      <div class="fs-t fs-in"><span>Penjualan</span><b class="num">${rp(sales)}</b><small>${tx.length} transaksi</small></div>
+      <div class="fs-t fs-out"><span>Pengeluaran usaha</span><b class="num">${opCost ? "−" : ""}${rp(opCost)}</b><small>${nOut ? nOut + " catatan" : "belum ada"}</small></div>
+    </div>
+    ${mix.length ? `<div class="fs-mix">
+      <div class="fs-sub">Penjualan per cara bayar</div>
+      <div class="fs-bar" role="img" aria-label="${mix.map((x) => `${esc(payName(x.m))} ${pct(x.v)} persen`).join(", ")}">${mix.map((x) => `<i class="${x.cls}" style="flex:${x.v}"></i>`).join("")}</div>
+      ${mix.map((x) => `<div class="fs-li"><span class="dot ${x.cls}"></span><span class="grow"><b>${esc(payName(x.m))}</b><small class="muted">${x.where}</small></span>
+        <span class="num">${rp(x.v)}</span><span class="fs-pc num">${pct(x.v)}%</span></div>`).join("")}
+    </div>` : `<div class="empty" style="padding:14px 0 4px">Belum ada penjualan hari ini.</div>`}
+    ${masuk || prive || advOut || hppNote(h) ? `<div class="fs-notes">
+      ${masuk ? `<div>Pemasukan lain ${rp(masuk)} (modal, pinjaman, dll.) tidak dihitung sebagai untung.</div>` : ""}
+      ${prive || advOut ? `<div>${[prive ? `ambil pribadi ${rp(prive)}` : "", advOut ? `kasbon ${rp(advOut)}` : ""].filter(Boolean).join(" dan ").replace(/^./, (c) => c.toUpperCase())} tidak mengurangi untung, tapi mengurangi uang.</div>` : ""}
+      ${hppNote(h) ? `<div>${hppNote(h)}</div>` : ""}
+    </div>` : ""}`;
   $("#finList").innerHTML = cfListHtml(cf, true, `<div class="empty">Belum ada catatan hari ini. Setiap belanja bahan, gas, atau bayar gaji, catat lewat tombol "Catat pengeluaran".</div>`);
 }
 // Uang keluar per jenis (dipakai Laporan)
@@ -1922,22 +1929,24 @@ async function renderBalance() {
   const appBy = {}; tx.data.filter((t) => isExtraPay(t.method)).forEach((t) => (appBy[t.method] = (appBy[t.method] || 0) + t.total));
   const appRows = Object.entries(appBy).sort((x, y) => y[1] - x[1]), appSum = appRows.reduce((x, r) => x + r[1], 0);
   const row = (label, v, sign) => `<tr><td>${label}</td><td class="num">${sign}${rp(v)}</td></tr>`;
-  card.innerHTML = `<div class="row" style="margin-bottom:8px"><h3 class="grow" style="margin:0">Kas hari ini</h3>
-      ${row0 ? `<button class="btn ${set ? "ghost" : "primary"} small" id="btnBal">${set ? "Ubah uang awal" : "Isi uang awal"}</button>` : ""}</div>
-    ${!canClose ? "" : closed
+  $("#finState").innerHTML = `${!canClose ? "" : closed
       ? `<div class="shop-state tutup"><div class="ss-txt"><b><i class="ss-dot"></i>Toko sudah tutup</b><span>Ditutup jam ${fmtTime(closed)}${row0.closed_by ? " oleh " + esc(row0.closed_by) : ""}. Laporan hari ini sudah muncul.</span></div></div>${closeCheckHtml(row0)}`
       : `<div class="shop-state buka"><div class="ss-txt"><b><i class="ss-dot"></i>Toko sedang buka</b><span>${row0.opened_at ? "Dibuka jam " + fmtTime(row0.opened_at) + (row0.opened_by ? " oleh " + esc(row0.opened_by) : "") + ". " : ""}Laporan hari ini muncul setelah penjaga menutup toko di HP kasir.</span></div></div>`}
-    ${row0 ? "" : `<div class="shop-state belum"><div class="ss-txt"><b><i class="ss-dot"></i>Toko belum dibuka</b><span>Menunggu penjaga menekan Buka toko di HP kasir.</span></div></div>`}
+    ${row0 ? "" : `<div class="shop-state belum"><div class="ss-txt"><b><i class="ss-dot"></i>Toko belum dibuka</b><span>Menunggu penjaga menekan Buka toko di HP kasir.</span></div></div>`}`;
+  card.innerHTML = `<div class="row" style="margin-bottom:2px"><h3 class="grow" style="margin:0">Posisi uang sekarang</h3>
+      ${row0 ? `<button class="btn ${set ? "ghost" : "primary"} small" id="btnBal">${set ? "Ubah uang awal" : "Isi uang awal"}</button>` : ""}</div>
+    <p class="muted" style="font-size:13px;margin:0 0 10px">Menurut catatan, uang hari ini seharusnya ada di sini.</p>
     ${set ? "" : byKasir
       ? `<div class="note" style="margin-bottom:12px">${row0.cash_by ? `Uang laci awal <b>${rp(row0.cash)}</b> diisi ${esc(row0.cash_by)}. Saldo awal rekening belum diisi` : "Uang awal laci & rekening belum diisi"}, ketuk <b>Isi uang awal</b> supaya hitungan kas tepat.</div>`
       : ""}
     <div class="bal">
-      <div><span>${ic("cash")}Di laci</span><b class="num">${rp(laci)}</b></div>
-      <div><span>${ic("qr")}Di rekening</span><b class="num">${rp(rek)}</b></div>
-      <div class="tot"><span>Total laci + rekening</span><b class="num">${rp(laci + rek)}</b></div>
-      ${appRows.map(([m, v]) => `<div class="app"><span>${ic("app")}${esc(payName(m))}</span><b class="num">${rp(v)}</b></div>`).join("")}
+      <div class="cash"><span>${ic("cash")}Laci (tunai)</span><b class="num">${rp(laci)}</b><small>${[`awal ${rp(open)}`, cIn ? "+" + rp(cIn) : "", cOut ? "−" + rp(cOut) : ""].filter(Boolean).map((x) => `<span>${x}</span>`).join(" ")}</small></div>
+      <div class="bank"><span>${ic("qr")}Rekening</span><b class="num">${rp(rek)}</b><small>${[`awal ${rp(openB)}`, qIn ? "+" + rp(qIn) : "", qOut ? "−" + rp(qOut) : ""].filter(Boolean).map((x) => `<span>${x}</span>`).join(" ")}</small></div>
+      ${appRows.map(([m, v]) => `<div class="app"><span>${ic("app")}${esc(payName(m))}</span><b class="num">${rp(v)}</b><small>belum cair, cocokkan di aplikasi</small></div>`).join("")}
+      <div class="tot"><span>Total uang${appSum ? ` (termasuk ${appRows.map(([m]) => esc(payName(m))).join(", ")})` : ""}</span><b class="num">${rp(laci + rek + appSum)}</b></div>
     </div>
-    <table class="ledger" style="font-size:14px;margin-top:10px">
+    <details class="calc"><summary>Lihat hitungannya</summary>
+    <table class="ledger" style="font-size:14px;margin-top:4px">
       <tr><td colspan="2" style="text-align:left;padding-left:0"><b>Laci</b></td></tr>
       <tr><td>Uang awal${set ? "" : cashKasir ? " (diisi " + esc(row0.cash_by) + ")" : " (belum diisi)"}</td><td class="num">${rp(open)}</td></tr>
       ${row("Penjualan tunai & uang masuk", cIn, "+")}
@@ -1950,12 +1959,12 @@ async function renderBalance() {
       <tr class="sum"><td>Seharusnya di rekening</td><td class="num">${rp(rek)}</td></tr>
       ${appRows.map(([m, v]) => `<tr><td colspan="2" style="text-align:left;padding-left:0;padding-top:14px"><b>${esc(payName(m))}</b> <span class="muted" style="font-size:12.5px">tidak masuk laci</span></td></tr>
       <tr class="sum"><td>Penjualan ${esc(payName(m))}</td><td class="num">${rp(v)}</td></tr>`).join("")}
-    </table>
+    </table></details>
     `;
   balData = { set, open, openB, cashKasir, exists: !!row0, flag: !!row0 && "amount_set" in row0 };
   storeState = !row0 ? "belum" : closed ? "tutup" : "buka";
   const hs = $("#hdrState"); if (canClose || !row0) { hs.hidden = false; hs.dataset.s = storeState; hs.textContent = storeState === "buka" ? "Toko buka" : storeState === "tutup" ? "Toko tutup" : "Belum buka"; }
-  applyIcons(card);
+  applyIcons(card); applyIcons($("#finState"));
 }
 let balData = null, todayClosed = null;   // null = belum diketahui / fitur tutup toko belum ada
 async function closeStore() {
