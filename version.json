@@ -1,7 +1,7 @@
 {
-  "version": "1.56",
+  "version": "1.57",
   "date": "2026-12-05",
   "notes": [
-    "Tutup toko dari HP kasir sekarang wajib hitung uang laci & QRIS/transfer, dengan catatan kalau ada selisih. Pemilik melihat hasilnya di admin (perlu SQL 025)."
+    "Kasbon karyawan punya halaman sendiri: Keuangan > tab Kasbon."
   ]
 }

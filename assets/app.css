@@ -782,3 +782,6 @@ header.top .hdr-stat{margin-left:auto}
 .cc-ok{color:#1e7a43;font-weight:600}
 .cc-bad{color:#b3261e;font-weight:700}
 .cc-note{margin-top:8px;font-size:13px;padding:8px 10px;border-radius:var(--r-sm);background:var(--sunk)}
+
+/* Tab Keuangan: Hari ini / Kasbon / Riwayat */
+#finTabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}

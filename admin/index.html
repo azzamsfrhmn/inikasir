@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=73">
+<link rel="stylesheet" href="../assets/app.css?v=74">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/admin.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/admin-192.png">
@@ -200,7 +200,20 @@
       <p class="muted" id="finToday" style="margin:2px 0 0;font-size:14px"></p></div>
     <div class="seg" id="finTabs" role="tablist" aria-label="Bagian keuangan" style="margin-bottom:12px">
       <button data-ftab="hari" class="active">Hari ini</button>
-      <button data-ftab="riwayat">Riwayat transaksi</button>
+      <button data-ftab="kasbon" id="finTabKasbon">Kasbon</button>
+      <button data-ftab="riwayat">Riwayat</button>
+    </div>
+    <div data-fpart="kasbon" hidden>
+    <div class="card" id="advCard" style="margin-bottom:12px" hidden>
+      <div class="row wrap" style="margin-bottom:4px">
+        <h3 class="grow" style="min-width:140px">Kasbon karyawan</h3>
+        <button class="btn ghost small" id="btnAdvPay">Catat bayar</button>
+        <button class="btn primary small" id="btnAdvNew" data-ic="plus">Beri kasbon</button>
+      </div>
+      <p class="muted chart-sub">Kasbon mengurangi saldo tapi tidak dihitung sebagai pengeluaran usaha, jadi untung tidak berkurang.</p>
+      <div class="list" id="advSum"></div>
+      <details class="grp" id="advHist" open><summary><span class="grp-d"><b>Riwayat kasbon</b></span></summary><div class="list" id="advList"></div></details>
+    </div>
     </div>
     <div data-fpart="riwayat" hidden>
     <div class="hist-nav">
@@ -247,16 +260,6 @@
       <div class="list" id="kasList"></div>
     </div>
     <div id="finCats" hidden></div>
-    <div class="card" id="advCard" style="margin-bottom:12px" hidden>
-      <div class="row wrap" style="margin-bottom:4px">
-        <h3 class="grow" style="min-width:140px">Kasbon karyawan</h3>
-        <button class="btn ghost small" id="btnAdvPay">Catat bayar</button>
-        <button class="btn primary small" id="btnAdvNew" data-ic="plus">Beri kasbon</button>
-      </div>
-      <p class="muted chart-sub">Kasbon mengurangi saldo tapi tidak dihitung sebagai pengeluaran usaha, jadi untung tidak berkurang.</p>
-      <div class="list" id="advSum"></div>
-      <details class="grp" id="advHist"><summary><span class="grp-d"><b>Riwayat kasbon</b></span></summary><div class="list" id="advList"></div></details>
-    </div>
     <div class="card">
       <div class="row wrap" style="margin-bottom:6px">
         <h3 class="grow" style="min-width:120px">Catatan kas hari ini</h3>
@@ -730,9 +733,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=73"></script>
+<script src="../config.js?v=74"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=73"></script>
+<script src="../assets/common.js?v=74"></script>
 <script>
 "use strict";
 let sb = null, user = null, shop = null;
@@ -803,6 +806,7 @@ async function refreshStoreState() {
 }
 function go(page) {
   if (page === "riwayat") { page = "keuangan"; finTab = "riwayat"; }   // menu lama
+  if (page === "kasbon") { page = "keuangan"; finTab = "kasbon"; }
   currentPage = page;
   $$("section.page[id^=pg-]").forEach((s) => s.classList.toggle("active", s.id === "pg-" + page));
   $$("nav.bottom button").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
@@ -1881,8 +1885,8 @@ const advOwed = () => {
 };
 async function renderAdvances() {
   const { data, error } = await sb.from("advances").select("*").eq("store_id", shop.id).order("date", { ascending: false }).order("created_at", { ascending: false }).limit(500);
-  if (error) { $("#advCard").hidden = true; return; }
-  $("#advCard").hidden = false; advRows = data;
+  if (error) { $("#advCard").hidden = true; $("#finTabKasbon").hidden = true; return; }   // migrasi 012 belum dipasang
+  $("#advCard").hidden = false; $("#finTabKasbon").hidden = false; advRows = data;
   const open = advOwed().filter((x) => x.owed > 0).sort((a, b) => b.owed - a.owed);
   $("#advSum").innerHTML = open.length ? open.map((x) => `
     <div class="it"><div class="grow"><div style="font-weight:600">${esc(x.name)}</div><div class="muted" style="font-size:13px">Sisa kasbon</div></div>
