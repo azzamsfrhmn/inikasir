@@ -205,20 +205,23 @@ function receiptOpts(shop) {
 const nl2br = (t) => esc(t).replace(/\n/g, "<br>");
 // shop: {name, address, phone, receipt}; tx: {no, time, items:[{name,price,qty}], total, method, paid, change, voided, employee_name}
 function receiptHTML(shop, tx) {
-  const o = receiptOpts(shop);
+  const o = receiptOpts(shop), d = new Date(tx.time), two = (n) => String(n).padStart(2, "0");
+  const qty = tx.items.reduce((n, i) => n + i.qty, 0);
+  const kv = (k, v) => `<div class="kv"><span>${k}</span><span>: ${esc(v)}</span></div>`;
   return `<div class="receipt p${o.paper}">
-    <div class="c">${o.logo ? `<img class="rc-logo" src="${esc(o.logo)}" alt="">` : ""}<b style="font-size:15px">${esc(shop.name)}</b>${o.address && shop.address ? "<br>" + esc(shop.address) : ""}${o.phone && shop.phone ? "<br>WA " + esc(shop.phone) : ""}${o.header ? "<br>" + nl2br(o.header) : ""}</div>
+    <div class="c">${o.logo ? `<img class="rc-logo" src="${esc(o.logo)}" alt="">` : ""}<b class="rc-name">${esc(shop.name)}</b>${o.address && shop.address ? "<br>" + esc(shop.address) : ""}${o.phone && shop.phone ? "<br>WA " + esc(shop.phone) : ""}${o.header ? "<br>" + nl2br(o.header) : ""}</div>
+    <hr class="dbl">
+    ${o.no ? kv("No", tx.no || "menyusul") : ""}
+    ${kv("Tanggal", `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()} ${fmtTime(tx.time)}`)}
+    ${o.cashier && tx.employee_name ? kv("Kasir", tx.employee_name) : ""}
     <hr>
-    <div class="l"><span>${o.no ? (tx.no ? esc(tx.no) : "No. menyusul") : ""}</span><span>${new Date(tx.time).toLocaleDateString("id-ID")} ${fmtTime(tx.time)}</span></div>
-    ${o.cashier && tx.employee_name ? `<div class="l"><span>Kasir</span><span>${esc(tx.employee_name)}</span></div>` : ""}
+    ${tx.items.map((i) => `<div>${esc(i.name)}</div><div class="l"><span>&nbsp;&nbsp;${i.qty} x ${i.price.toLocaleString("id-ID")}</span><span>${(i.qty * i.price).toLocaleString("id-ID")}</span></div>`).join("")}
     <hr>
-    ${tx.items.map((i) => `<div>${esc(i.name)}</div><div class="l"><span>&nbsp;${i.qty} x ${i.price.toLocaleString("id-ID")}</span><span>${(i.qty * i.price).toLocaleString("id-ID")}</span></div>`).join("")}
-    <hr>
-    <div class="l"><b>TOTAL</b><b>${rp(tx.total)}</b></div>
-    <div class="l"><span>${tx.method === "qris" ? "QRIS" : "Tunai"}</span><span>${rp(tx.paid)}</span></div>
+    <div class="l"><b>TOTAL (${qty} item)</b><b>${rp(tx.total)}</b></div>
+    <div class="l"><span>Bayar (${tx.method === "qris" ? "QRIS" : "Tunai"})</span><span>${rp(tx.paid)}</span></div>
     ${tx.method === "tunai" ? `<div class="l"><span>Kembali</span><span>${rp(tx.change)}</span></div>` : ""}
-    ${tx.voided ? `<hr><div class="c"><b>DIBATALKAN</b></div>` : ""}
-    <hr><div class="c">${nl2br(o.footer)}</div>
+    ${tx.voided ? `<hr><div class="c"><b>*** DIBATALKAN ***</b></div>` : ""}
+    <hr class="dbl"><div class="c">${nl2br(o.footer)}</div>
   </div>`;
 }
 function receiptText(shop, tx) {

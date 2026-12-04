@@ -731,3 +731,7 @@ header.top .hdr-stat{margin-left:auto}
 /* Pengaturan printer thermal (HP kasir) */
 .prbox{border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;background:var(--card)}
 .prbox[hidden]{display:none}
+.receipt .rc-name{display:block;font-size:17px;font-weight:800;letter-spacing:.02em;margin-bottom:2px}
+.receipt hr.dbl{border-top:3px double #999}
+.receipt .kv{display:flex}
+.receipt .kv>span:first-child{width:8ch;flex:none}

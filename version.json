@@ -1,7 +1,7 @@
 {
-  "version": "1.46",
+  "version": "1.47",
   "date": "2026-12-04",
   "notes": [
-    "Cetak struk ke printer thermal: Bluetooth langsung dari Chrome, lewat RawBT, atau dialog cetak HP. Atur di ikon printer kasir, bisa cetak otomatis tiap transaksi."
+    "Struk thermal lebih rapi: nama toko huruf besar, No & Tanggal sejajar, TOTAL dengan jumlah item, Bayar (Tunai/QRIS), garis ganda pembatas."
   ]
 }

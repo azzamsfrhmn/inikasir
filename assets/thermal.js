@@ -80,24 +80,30 @@ const Thermal = (() => {
     const o = receiptOpts(shop), W = o.paper === "80" ? 48 : 32, hr = "-".repeat(W), p = new Buf();
     p.raw(0x1b, 0x40).align("c");
     if (o.logo) { try { p.raw(await raster(o.logo, o.paper === "80" ? 384 : 256)).line(); } catch (e) { /* logo gagal dibaca: lewati */ } }
-    p.bold(1).size(1); wrap(shop.name, W).forEach((l) => p.line(l)); p.size(0).bold(0);
+    // nama toko: huruf besar (2x lebar & tinggi) kalau muat dalam 2 baris, kalau tidak cukup tebal
+    const big = wrap(shop.name, W / 2);
+    if (big.length <= 2) { p.bold(1).raw(0x1d, 0x21, 0x11); big.forEach((l) => p.line(l)); p.raw(0x1d, 0x21, 0).bold(0); }
+    else { p.bold(1); wrap(shop.name, W).forEach((l) => p.line(l)); p.bold(0); }
     if (o.address && shop.address) wrap(shop.address, W).forEach((l) => p.line(l));
     if (o.phone && shop.phone) p.line("WA " + shop.phone);
     if (o.header) wrap(o.header, W).forEach((l) => p.line(l));
-    p.align("l").line(hr);
-    const d = new Date(tx.time);
-    p.line(lr(o.no ? (tx.no || "No. menyusul") : "", `${d.toLocaleDateString("id-ID")} ${fmtTime(tx.time)}`, W));
-    if (o.cashier && tx.employee_name) p.line(lr("Kasir", tx.employee_name, W));
+    const dbl = "=".repeat(W), d = new Date(tx.time), two = (n) => String(n).padStart(2, "0");
+    const kv = (k, v) => p.line(`${k.padEnd(8)}: ${ascii(v)}`.slice(0, W));
+    p.align("l").line(dbl);
+    if (o.no) kv("No", tx.no || "menyusul");
+    kv("Tanggal", `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()} ${fmtTime(tx.time)}`);
+    if (o.cashier && tx.employee_name) kv("Kasir", tx.employee_name);
     p.line(hr);
     tx.items.forEach((i) => { wrap(i.name, W).forEach((l) => p.line(l)); p.line(lr(`  ${i.qty} x ${num(i.price)}`, num(i.qty * i.price), W)); });
     p.line(hr);
-    p.bold(1).size(1).line(lr("TOTAL", "Rp" + num(tx.total), W)).size(0).bold(0);
-    p.line(lr(tx.method === "qris" ? "QRIS" : "Tunai", "Rp" + num(tx.paid), W));
+    const qty = tx.items.reduce((s, i) => s + i.qty, 0);
+    p.bold(1).line(lr(`TOTAL (${qty} item)`, "Rp" + num(tx.total), W)).bold(0);
+    p.line(lr(`Bayar (${tx.method === "qris" ? "QRIS" : "Tunai"})`, "Rp" + num(tx.paid), W));
     if (tx.method === "tunai") p.line(lr("Kembali", "Rp" + num(tx.change), W));
-    if (tx.voided) p.line(hr).align("c").bold(1).line("DIBATALKAN").bold(0).align("l");
-    p.line(hr).align("c");
+    if (tx.voided) p.line(hr).align("c").bold(1).line("*** DIBATALKAN ***").bold(0).align("l");
+    p.line(dbl).align("c");
     wrap(o.footer, W).forEach((l) => p.line(l));
-    p.raw(0x1b, 0x64, 4).raw(0x1d, 0x56, 0x42, 0x00);   // maju kertas lalu potong (printer tanpa pemotong mengabaikannya)
+    p.raw(0x1b, 0x64, 3).raw(0x1d, 0x56, 0x42, 0x00);   // maju kertas lalu potong (printer tanpa pemotong mengabaikannya)
     return p.bytes();
   }
 
