@@ -1,7 +1,7 @@
 {
-  "version": "1.51",
+  "version": "1.52",
   "date": "2026-12-05",
   "notes": [
-    "Buka toko dari HP kasir sekarang mengisi uang di laci dulu; saldo rekening tetap diisi pemilik (perlu SQL 021)."
+    "Toko yang sudah ditutup bisa dibuka lagi dari HP kasir lewat tombol Buka toko lagi (perlu SQL 022)."
   ]
 }

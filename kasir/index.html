@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=68">
+<link rel="stylesheet" href="../assets/app.css?v=69">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -103,6 +103,7 @@
         <input class="in num" id="waitCash" inputmode="numeric" placeholder="0" autocomplete="off" style="font-size:22px;font-weight:700">
         <div class="err" id="waitErr"></div></div>
       <button class="btn primary block" id="waitOpen">Buka toko</button>
+      <button class="btn primary block" id="waitReopen">Buka toko lagi</button>
       <button class="btn ghost block" id="waitCheck">Cek lagi</button>
       <p class="muted" id="waitInfo" style="margin:0;font-size:13px"></p>
     </div>
@@ -319,10 +320,10 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=68"></script>
+<script src="../config.js?v=69"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=68"></script>
-<script src="../assets/thermal.js?v=68"></script>
+<script src="../assets/common.js?v=69"></script>
+<script src="../assets/thermal.js?v=69"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -395,9 +396,9 @@ function renderWait() {
   const tutup = closedWhy === "tutup";
   $("#waitTitle").textContent = tutup ? "Toko sudah tutup" : "Toko belum dibuka";
   $("#waitText").innerHTML = tutup
-    ? "Jualan hari ini sudah selesai. Terima kasih! Besok tekan <b>Buka toko</b> lagi untuk mulai jualan."
+    ? "Jualan hari ini sudah selesai. Terima kasih! Kalau masih ada pembeli atau tadi tertutup tidak sengaja, tekan <b>Buka toko lagi</b>."
     : "Hitung uang tunai di laci, isi jumlahnya (isi 0 kalau kosong), lalu tekan <b>Buka toko</b>.";
-  $("#waitOpen").hidden = tutup; $("#waitCashBox").hidden = tutup;
+  $("#waitOpen").hidden = tutup; $("#waitCashBox").hidden = tutup; $("#waitReopen").hidden = !tutup;
   $("#waitCheck").hidden = !tutup;
 }
 // Buka toko dari HP kasir (migrasi 020), tanpa menunggu pemilik mengisi uang awal
@@ -414,15 +415,28 @@ async function openStore() {
     local.set("inikasir-kasir-closed", closedDay); local.set("inikasir-kasir-closedwhy", closedWhy);
     if (data.status === "buka") $("#waitCash").value = "";
     renderWait(); gate(); loadTodayCash();
-    toast(data.status === "buka" ? "Toko dibuka. Selamat jualan!" : "Toko sudah ditutup hari ini. Hanya pemilik yang bisa membuka lagi.");
+    toast(data.status === "buka" ? "Toko dibuka. Selamat jualan!" : "Toko sudah ditutup hari ini. Tekan Buka toko lagi kalau mau jualan lagi.");
   } finally { b.disabled = false; b.textContent = "Buka toko"; }
 }
 $("#waitOpen").addEventListener("click", openStore);
+// Buka lagi toko yang sudah ditutup hari ini (migrasi 022). Uang awal tetap.
+$("#waitReopen").addEventListener("click", async () => {
+  if (!(await ask("HP kasir bisa dipakai jualan lagi. Laporan hari ini di admin disembunyikan lagi sampai toko ditutup.", { title: "Buka toko lagi?", ok: "Buka lagi" }))) return;
+  const b = $("#waitReopen"); b.disabled = true; b.textContent = "Membuka...";
+  try {
+    const { data, error } = await sb.rpc("reopen_today", { p_store: storeId });
+    if (error) return toast(isNetworkError(error) ? "Tidak ada sinyal. Coba lagi sebentar." : /pemilik/i.test(error.message || "") ? "Minta pemilik membuka lagi dari admin (pembaruan database 022 belum dipasang)." : errMsg(error));
+    closedWhy = data && data.status === "tutup" ? "tutup" : "belum"; closedDay = data && data.status === "buka" ? null : dayKey(new Date());
+    local.set("inikasir-kasir-closed", closedDay); local.set("inikasir-kasir-closedwhy", closedWhy);
+    renderWait(); gate(); loadTodayCash();
+    if (data && data.status === "buka") toast("Toko dibuka lagi. Selamat jualan!");
+  } finally { b.disabled = false; b.textContent = "Buka toko lagi"; }
+});
 // Tutup toko dari HP kasir (migrasi 018)
 async function closeStore() {
   if (queue.length) { flushQueue(); return toast("Masih ada catatan yang belum terkirim. Tunggu sinyal lalu coba lagi."); }
   if (cart.length) return toast("Masih ada pesanan di keranjang. Selesaikan atau kosongkan dulu.");
-  if (!(await ask("HP kasir tidak bisa dipakai jualan lagi hari ini, dan laporan hari ini muncul di admin.", { title: "Tutup toko hari ini?", ok: "Tutup toko" }))) return;
+  if (!(await ask("HP kasir berhenti jualan sampai toko dibuka lagi, dan laporan hari ini muncul di admin.", { title: "Tutup toko hari ini?", ok: "Tutup toko" }))) return;
   const { error } = await sb.rpc("close_today", { p_store: storeId });
   if (error) return toast(isNetworkError(error) ? "Tidak ada sinyal. Coba lagi sebentar." : errMsg(error));
   closedWhy = "tutup"; closedDay = dayKey(new Date());
