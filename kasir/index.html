@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=84">
+<link rel="stylesheet" href="../assets/app.css?v=85">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -37,6 +37,7 @@
 <div class="shiftbar" id="shiftBar"></div>
 <nav class="ktabs" id="kTabs" hidden aria-label="Menu kasir">
   <button data-ktab="sell" class="active" data-ic="receipt">Jualan</button>
+  <button data-ktab="bahan" data-ic="box">Bahan</button>
   <button data-ktab="belanja" data-ic="wallet">Belanja</button>
   <button data-ktab="stok" data-ic="box" hidden>Stok<span class="kdot" id="kStokDot" hidden></span></button>
 </nav>
@@ -149,17 +150,14 @@
   <section class="page" id="view-belanja">
     <div class="kpage">
       <form class="card stack" id="expForm" autocomplete="off">
-        <div>
-          <h2 style="margin:0 0 4px">Catat belanja</h2>
-          <p class="muted" style="margin:0;font-size:14px">Setiap beli bahan, bumbu, es batu, gas, plastik, atau keperluan lain. Setelah disimpan tidak bisa diubah. Kalau salah, kabari pemilik.</p>
-        </div>
-        <div><label class="f" for="exCat">Untuk apa</label>
+        <h2 style="margin:0" id="exTitle">Belanja</h2>
+        <div id="exCatWrap"><label class="f" for="exCat">Untuk apa</label>
           <div class="chips kchips" id="exCats" role="group" aria-label="Pilih jenis belanja"></div>
-          <input class="in" id="exCat" maxlength="40" placeholder="Atau tulis sendiri" style="margin-top:8px"></div>
-        <div id="rbWrap">
-          <div class="f">Rincian barang <span class="muted" id="rbHint" style="font-weight:400">(tulis satu per satu supaya pemilik tahu modalnya)</span></div>
+          <input class="in" id="exCat" maxlength="40" placeholder="Lainnya, tulis di sini" style="margin-top:8px"></div>
+        <div id="rbWrap" hidden>
+          <div class="rb-head"><span>Barang</span><span>Jumlah</span><span>Harga</span></div>
           <div id="rbRows" class="rb-list"></div>
-          <button type="button" class="btn ghost small" id="rbAdd" data-ic="plus">Tambah barang</button>
+          <button type="button" class="btn ghost block" id="rbAdd" data-ic="plus">Tambah barang</button>
           <datalist id="rbNames"></datalist><datalist id="rbUnits"><option value="kg"><option value="gram"><option value="ons"><option value="liter"><option value="pcs"><option value="ikat"><option value="bungkus"><option value="butir"><option value="balok"></datalist>
         </div>
         <div><label class="f" for="exAmt" id="exAmtLbl">Nominal (Rp)</label><input class="in num" id="exAmt" inputmode="numeric" style="font-size:22px;font-weight:700"></div>
@@ -168,12 +166,13 @@
             <button type="button" data-via="tunai" class="active" data-ic="cash">Uang laci</button>
             <button type="button" data-via="bank" data-ic="qr">QRIS kios</button>
           </div></div>
-        <div><label class="f" for="exNote">Keterangan (opsional)</label><input class="in" id="exNote" maxlength="120" placeholder="Contoh: ikan tenggiri 2 kg"></div>
+        <div id="exNoteWrap"><label class="f" for="exNote">Keterangan <span class="muted" style="font-weight:400">(opsional)</span></label><input class="in" id="exNote" maxlength="120"></div>
         <div class="err" id="exErr"></div>
-        <button class="btn primary block" id="exGo">Simpan belanja</button>
+        <button class="btn primary block" id="exGo">Simpan</button>
+        <p class="muted" style="margin:-4px 0 0;font-size:12.5px;text-align:center">Tidak bisa diubah setelah disimpan.</p>
       </form>
       <div class="card">
-        <h3 style="margin-bottom:4px">Belanja hari ini dari HP ini</h3>
+        <h3 style="margin-bottom:4px" id="exListTitle">Hari ini</h3>
         <div class="list" id="exList"></div>
       </div>
     </div>
@@ -351,10 +350,10 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=84"></script>
+<script src="../config.js?v=85"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=84"></script>
-<script src="../assets/thermal.js?v=84"></script>
+<script src="../assets/common.js?v=85"></script>
+<script src="../assets/thermal.js?v=85"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -382,22 +381,23 @@ const saveCache = () => local.set(K.cache, { storeId, shop, products, employees,
 
 /* ---------- Tampilan ---------- */
 function show(view) {
+  const page = view === "bahan" ? "belanja" : view;   // tab Bahan memakai form Belanja dalam mode bahan
   ["loading", "connect", "open", "wait", "pick", "sell", "belanja", "stok"].forEach((v) => {
     const el = $("#view-" + v);
-    el.classList.toggle("active", v === view);
+    el.classList.toggle("active", v === page);
     if (v === "loading") el.style.display = v === view ? "" : "none";
   });
-  $("#kTabs").hidden = !["sell", "belanja", "stok"].includes(view) || !inputOn();
-  $("#shiftBar").hidden = !["sell", "belanja", "stok", "pick"].includes(view);
-  $("#kasBox").hidden = !["sell", "belanja", "stok"].includes(view);
-  $("#hdrPrinter").hidden = !["sell", "belanja", "stok", "pick"].includes(view);
+  $("#kTabs").hidden = !["sell", "bahan", "belanja", "stok"].includes(view) || !inputOn();
+  $("#shiftBar").hidden = !["sell", "bahan", "belanja", "stok", "pick"].includes(view);
+  $("#kasBox").hidden = !["sell", "bahan", "belanja", "stok"].includes(view);
+  $("#hdrPrinter").hidden = !["sell", "bahan", "belanja", "stok", "pick"].includes(view);
   $$("#kTabs button").forEach((b) => { b.classList.toggle("active", b.dataset.ktab === view); b.setAttribute("aria-current", b.dataset.ktab === view ? "page" : "false"); });
   $("#cartBar").classList.toggle("hide", view !== "sell" || !cart.length);
 }
 function setKTab(t) {
   if (t !== kTab) window.scrollTo(0, 0);
   kTab = t;
-  if (t === "belanja") renderExp();
+  if (t === "belanja" || t === "bahan") renderExp();
   if (t === "stok") renderStock();
   gate();
 }
@@ -796,7 +796,7 @@ async function flushQueue() {
         // bahan sudah dihapus pemilik: catatan ini tidak bisa dikirim, lepaskan supaya antrean tidak macet
         if (r.error && !/Bahan tidak ditemukan/.test(r.error.message || "")) { queueError = isNetworkError(r.error) ? "" : errMsg(r.error); break; }
         queueError = ""; queue.shift(); local.set(K.queue, queue);
-        if (kTab === "belanja") renderExp();
+        if (kTab === "belanja" || kTab === "bahan") renderExp();
         continue;
       }
       if (tx.op) {   // catatan buka / tutup kasir
@@ -917,11 +917,11 @@ const matByName = (n) => (materials || []).find((m) => m.active !== false && m.n
 function rbRow(focus) {
   const div = document.createElement("div");
   div.className = "rb-row";
-  div.innerHTML = `<input class="in rb-name" data-rn list="rbNames" maxlength="40" placeholder="Nama barang, contoh: Bawang merah" aria-label="Nama barang">
+  div.innerHTML = `<input class="in rb-name" data-rn list="rbNames" maxlength="40" placeholder="Nama barang" aria-label="Nama barang">
     <button type="button" class="iconbtn" data-rdel aria-label="Hapus barang ini">${ic("x")}</button>
-    <input class="in num" data-rq inputmode="decimal" placeholder="Jumlah" aria-label="Jumlah (boleh kosong)">
+    <input class="in num" data-rq inputmode="decimal" placeholder="Jml" aria-label="Jumlah (boleh kosong)">
     <input class="in" data-ru list="rbUnits" maxlength="15" placeholder="kg" aria-label="Satuan">
-    <input class="in num rb-price" data-rp inputmode="numeric" placeholder="Harga (Rp)" aria-label="Harga">
+    <input class="in num rb-price" data-rp inputmode="numeric" placeholder="Rp" aria-label="Harga">
     <div class="rb-note" data-rnote hidden></div>`;
   bindMoneyInput(div.querySelector("[data-rp]"));
   $("#rbRows").appendChild(div);
@@ -935,22 +935,28 @@ function rbNames() {
 }
 function rbSyncRow(row) {
   const m = matByName(row.querySelector("[data-rn]").value), u = row.querySelector("[data-ru]"), note = row.querySelector("[data-rnote]");
-  if (m) { u.value = m.unit; u.readOnly = true; note.hidden = false; note.textContent = `Ada di daftar bahan: stok ${m.name} bertambah sesuai jumlah.`; }
+  if (m) { u.value = m.unit; u.readOnly = true; note.hidden = false; note.textContent = `Stok ${m.name} ikut bertambah`; }
   else { if (u.readOnly) u.value = ""; u.readOnly = false; note.hidden = true; }
 }
 function rbTotal() {
-  const prices = $$("#rbRows [data-rp]").map((el) => parseNum(el.value)), sum = prices.reduce((x, v) => x + v, 0), any = prices.some((v) => v > 0);
-  const amt = $("#exAmt");
-  amt.readOnly = any;
-  amt.classList.toggle("rb-auto", any);
-  $("#exAmtLbl").textContent = any ? "Total belanja (otomatis dari rincian)" : "Nominal (Rp)";
-  if (any) amt.value = sum ? sum.toLocaleString("id-ID") : "";
+  const prices = $$("#rbRows [data-rp]").map((el) => parseNum(el.value)), sum = prices.reduce((x, v) => x + v, 0);
+  const auto = kTab === "bahan", amt = $("#exAmt");
+  amt.readOnly = auto;
+  amt.classList.toggle("rb-auto", auto);
+  $("#exAmtLbl").textContent = auto ? "Total" : "Nominal (Rp)";
+  if (auto) amt.value = sum ? sum.toLocaleString("id-ID") : "0";
 }
+// Tab Bahan: rincian per barang (kategori Bahan baku). Tab Belanja: es batu, gas, plastik, dll. pakai nominal saja.
 function syncExMats() {
-  const bahan = $("#exCat").value.trim().toLowerCase() === "bahan baku";
-  $("#rbHint").textContent = bahan ? "(tulis satu per satu supaya pemilik tahu modalnya)" : "(opsional)";
-  if (bahan && !$("#rbRows").children.length) rbRow();
-  rbNames();
+  const bahan = kTab === "bahan";
+  $("#exTitle").textContent = bahan ? "Beli bahan" : "Belanja lain";
+  $("#exCatWrap").hidden = bahan;
+  $("#rbWrap").hidden = !bahan;
+  $("#exNoteWrap").hidden = bahan;
+  if (bahan) { $("#exCat").value = "Bahan baku"; if (!$("#rbRows").children.length) rbRow(); }
+  else { if ($("#exCat").value === "Bahan baku") $("#exCat").value = ""; if ($("#rbRows").children.length) $("#rbRows").innerHTML = ""; }
+  if (bahan !== $("#exAmt").readOnly) $("#exAmt").value = "";   // pindah tab: kosongkan nominal dari mode sebelumnya
+  rbTotal(); rbNames();
 }
 $("#rbAdd").addEventListener("click", () => rbRow(true));
 $("#rbRows").addEventListener("input", (e) => {
@@ -962,10 +968,12 @@ $("#rbRows").addEventListener("click", (e) => { const b = e.target.closest("[dat
 function renderExp() {
   syncExMats();
   const cur = $("#exCat").value.trim();
-  $("#exCats").innerHTML = EXP_QUICK.map((c) => `<button type="button" class="chip${cur === c ? " on" : ""}" data-excat="${esc(c)}">${esc(c)}</button>`).join("");
+  $("#exCats").innerHTML = EXP_QUICK.filter((c) => c !== "Bahan baku").map((c) => `<button type="button" class="chip${cur === c ? " on" : ""}" data-excat="${esc(c)}">${esc(c)}</button>`).join("");
   $$("#exVia button").forEach((b) => b.classList.toggle("active", b.dataset.via === exVia));
   const today = dayKey(new Date());
-  const list = expLog.filter((x) => dayKey(x.time) === today);
+  const isBahan = (x) => String(x.cat).toLowerCase() === "bahan baku";
+  const list = expLog.filter((x) => dayKey(x.time) === today && (kTab === "bahan" ? isBahan(x) : !isBahan(x)));
+  $("#exListTitle").textContent = kTab === "bahan" ? "Bahan dibeli hari ini" : "Belanja hari ini";
   const pend = new Set(queue.filter((t) => t.op === "expense").map((t) => t.id));
   const sum = (via) => list.filter((x) => !via || x.via === via).reduce((t, x) => t + x.amount, 0);
   $("#exList").innerHTML = list.length ? list.map((x) => `
@@ -992,6 +1000,7 @@ async function submitExpense(e) {
     const m = matByName(name);
     items.push({ name: m ? m.name : name, qty, unit: m ? m.unit : el.querySelector("[data-ru]").value.trim(), price, m });
   }
+  if (kTab === "bahan" && !items.length) { $("#exErr").textContent = "Tulis barang yang dibeli dan harganya."; return $("#rbRows [data-rn]")?.focus(); }
   const amount = items.length ? items.reduce((x, i) => x + i.price, 0) : parseNum($("#exAmt").value);
   if (!amount) { $("#exErr").textContent = "Isi nominal belanja."; return $("#exAmt").focus(); }
   if (!cat && items.length) cat = "Bahan baku";
@@ -1016,7 +1025,7 @@ async function submitExpense(e) {
   const week = Date.now() - 7 * 864e5;
   expLog = [{ id: ex.id, amount, cat, via: exVia, note: [itemText, note].filter(Boolean).join(" · ").slice(0, 200), time: ex.time }, ...expLog].filter((x) => new Date(x.time) > week).slice(0, 200);
   local.set(K.exp, expLog);
-  $("#exAmt").value = ""; $("#exCat").value = ""; $("#exNote").value = ""; exVia = "tunai"; $("#rbRows").innerHTML = ""; rbTotal();
+  $("#exAmt").value = ""; $("#exCat").value = ""; $("#exNote").value = ""; exVia = "tunai"; $("#rbRows").innerHTML = "";
   renderExp(); updateBanner(); toast(stock.length ? `Belanja ${rp(amount)} tercatat, stok bahan bertambah` : `Belanja ${rp(amount)} tercatat`);
   flushQueue();
 }

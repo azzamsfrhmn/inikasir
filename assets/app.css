@@ -635,7 +635,7 @@ header.top .hdr-stat{margin-left:auto}
 .rs-list{margin:8px 0 0;padding-left:18px;display:grid;gap:4px;color:var(--ink)}
 
 /* ---------- Kasir: tab Jualan / Belanja / Stok ---------- */
-.ktabs{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;padding:4px;margin:12px 16px 0;background:var(--sunk);border-radius:var(--r-sm);max-width:640px}
+.ktabs{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;margin:12px 16px 0;background:var(--sunk);border-radius:var(--r-sm);max-width:640px}
 @media (min-width:672px){.ktabs{margin:12px auto 0}}
 .ktabs[hidden]{display:none}
 .ktabs button{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:transparent;min-height:44px;font-weight:600;color:var(--muted);border-radius:8px;transition:background var(--t-fast),color var(--t-fast)}
@@ -847,10 +847,10 @@ header.top .hdr-stat{margin-left:auto}
 
 /* ---------- Rincian belanja (1.67) ---------- */
 .rb-list{display:flex;flex-direction:column;gap:10px;margin-bottom:8px}
-.rb-row{display:grid;grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr) 44px;grid-template-areas:"n n n x" "q u p p" "t t t t";gap:6px 8px;padding:10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--sunk)}
+.rb-row{display:grid;grid-template-columns:minmax(0,1fr) 56px 64px minmax(0,1fr) 36px;grid-template-areas:"n q u p x" "t t t t t";gap:6px;align-items:center}
 .rb-row [data-rn]{grid-area:n} .rb-row [data-rdel]{grid-area:x;justify-self:end}
 .rb-row [data-rq]{grid-area:q} .rb-row [data-ru]{grid-area:u} .rb-row [data-rp]{grid-area:p}
-.rb-row .in{min-height:44px;padding:8px 12px;background:var(--card)}
+.rb-row .in{min-height:46px;padding:8px 10px}
 .rb-row [data-ru][readonly]{background:transparent;border-color:transparent;color:var(--muted)}
 .rb-row .rb-note{grid-area:t;font-size:12.5px;color:var(--leaf)}
 #exAmt.rb-auto{background:var(--leaf-soft);color:var(--leaf-ink);border-color:transparent}
@@ -860,3 +860,10 @@ header.top .hdr-stat{margin-left:auto}
 .buy-head>div{background:var(--sunk);border-radius:var(--r-sm);padding:10px 12px;min-width:0}
 .buy-head span{display:block;font-size:12.5px;color:var(--muted);font-weight:600}
 .buy-head b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+.rb-head{display:grid;grid-template-columns:minmax(0,1fr) 126px minmax(0,1fr) 36px;gap:6px;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.rb-head span:nth-child(3){grid-column:3}
+.rb-row [data-rdel]{width:36px;height:46px}
+@media (max-width:400px){
+  .rb-row{grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr) 36px;grid-template-areas:"n n n x" "q u p p" "t t t t";padding:8px;border:1px solid var(--line);border-radius:var(--r-sm)}
+  .rb-head{display:none}
+}
