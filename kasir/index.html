@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=62">
+<link rel="stylesheet" href="../assets/app.css?v=63">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -30,6 +30,7 @@
   </div>
   <div class="hdr-right">
     <button class="lockbtn install-only" data-install>Instal aplikasi</button>
+    <button class="iconbtn" id="hdrPrinter" type="button" aria-label="Atur printer struk" title="Printer struk" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg></button>
     <a class="iconbtn" href="../masuk/" aria-label="Ganti peran (kasir atau admin)" title="Ganti peran"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8"/></svg></a>
   </div>
 </header>
@@ -223,7 +224,22 @@
     <button class="btn ghost grow" id="btnPrint" data-ic="printer">Cetak</button>
     <button class="btn ghost grow" id="btnShare" data-ic="share">Kirim struk</button>
   </div>
+  <button class="linkbtn" id="btnPrinterSet" type="button" style="margin-top:6px">Atur printer</button>
   <button class="btn primary block" id="btnNewTx" style="margin-top:8px">Transaksi berikutnya</button>
+</div></div>
+
+<!-- Printer thermal (pengaturan disimpan di HP ini) -->
+<div class="modal" id="mPrinter"><div class="box stack" style="max-width:420px">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0">Printer struk</h2><button class="btn ghost small" data-close="mPrinter">Tutup</button></div>
+  <fieldset class="types" aria-label="Cara mencetak">
+    <label class="type" id="prModeBt"><input type="radio" name="prMode" value="bt"><span><b>Bluetooth langsung</b><small>Untuk printer thermal Bluetooth. Tanpa aplikasi tambahan, cukup Chrome.</small></span></label>
+    <label class="type"><input type="radio" name="prMode" value="rawbt"><span><b>Lewat aplikasi RawBT</b><small>Kalau printer tidak muncul di Bluetooth langsung. Pasang RawBT dari Play Store, pilih printernya di sana sekali.</small></span></label>
+    <label class="type"><input type="radio" name="prMode" value="system"><span><b>Dialog cetak HP</b><small>Printer USB / Wi-Fi atau layanan cetak bawaan pabrik printer.</small></span></label>
+  </fieldset>
+  <div id="prBtBox" class="prbox"></div>
+  <label class="row" style="min-height:44px;font-size:15px;gap:10px"><input type="checkbox" id="prAuto" style="width:20px;height:20px;accent-color:var(--leaf)"> Cetak otomatis setiap transaksi selesai</label>
+  <button class="btn ghost block" id="btnPrTest" data-ic="printer">Cetak tes</button>
+  <p class="muted" style="margin:0;font-size:13px">Lebar kertas (58 / 80 mm), logo, dan tulisan struk diatur pemilik di Admin, menu Akun &gt; Struk.</p>
 </div></div>
 
 <!-- Mulai shift -->
@@ -299,9 +315,10 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=62"></script>
+<script src="../config.js?v=63"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=62"></script>
+<script src="../assets/common.js?v=63"></script>
+<script src="../assets/thermal.js?v=63"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -337,6 +354,7 @@ function show(view) {
   $("#kTabs").hidden = !["sell", "belanja", "stok"].includes(view) || !inputOn();
   $("#shiftBar").hidden = !["sell", "belanja", "stok", "pick"].includes(view);
   $("#kasBox").hidden = !["sell", "belanja", "stok"].includes(view);
+  $("#hdrPrinter").hidden = !["sell", "belanja", "stok", "pick"].includes(view);
   $$("#kTabs button").forEach((b) => { b.classList.toggle("active", b.dataset.ktab === view); b.setAttribute("aria-current", b.dataset.ktab === view ? "page" : "false"); });
   $("#cartBar").classList.toggle("hide", view !== "sell" || !cart.length);
 }
@@ -969,8 +987,55 @@ function finishPay() {
   cart = []; renderCart();
   closeModal("mPay");
   renderReceipt(); openModal("mReceipt");
+  if (Thermal.get().auto) printLast();   // masih dalam ketukan tombol, jadi daftar printer boleh muncul
   flushQueue();
 }
+
+/* ---------- Printer thermal ---------- */
+let printing = false;
+async function printLast() {
+  if (!lastTx || printing) return;
+  printing = true; const b = $("#btnPrint"); b.disabled = true;
+  const mode = Thermal.get().mode;
+  if (mode === "bt") toast("Mencetak...");
+  const ok = await Thermal.print(shop, lastTx);
+  if (ok && mode === "bt") toast("Struk tercetak");
+  b.disabled = false; printing = false;
+}
+function renderPrinter() {
+  const c = Thermal.get();
+  $$("input[name=prMode]").forEach((r) => (r.checked = r.value === c.mode));
+  $("#prAuto").checked = c.auto;
+  const box = $("#prBtBox");
+  if (c.mode === "bt") {
+    box.hidden = false;
+    box.innerHTML = !Thermal.hasBt()
+      ? `<span class="muted" style="font-size:13px">Browser ini tidak mendukung Bluetooth langsung. Buka kasir di Chrome Android, atau pilih RawBT.</span>`
+      : c.name
+        ? `<div class="row" style="justify-content:space-between;gap:8px"><span><b>${esc(c.name)}</b><br><span class="muted" style="font-size:13px">${Thermal.connected() ? "Tersambung" : "Tersimpan, tersambung saat mencetak"}</span></span><span class="row" style="gap:6px"><button class="btn ghost small" id="prChange">Ganti</button><button class="btn ghost small" id="prForget">Lupakan</button></span></div>`
+        : `<button class="btn primary block" id="prChange">Cari printer</button><p class="muted" style="margin:8px 0 0;font-size:13px">Nyalakan printer dan Bluetooth HP. Printer tidak perlu dipasangkan dulu di Pengaturan HP.</p>`;
+  } else if (c.mode === "rawbt") {
+    box.hidden = false;
+    box.innerHTML = `<span class="muted" style="font-size:13px">Belum punya RawBT? Saat mencetak pertama kali, Play Store terbuka untuk memasangnya. Di RawBT pilih printer Bluetooth kamu sekali, lalu kembali ke sini.</span>`;
+  } else box.hidden = true;
+  $("#btnPrTest").hidden = c.mode === "system";   // dialog cetak HP dicoba langsung dari struk transaksi
+}
+function openPrinter() { renderPrinter(); openModal("mPrinter"); }
+$("#hdrPrinter").onclick = openPrinter;
+$("#btnPrinterSet").onclick = openPrinter;
+$$("input[name=prMode]").forEach((r) => (r.onchange = () => { Thermal.set({ mode: r.value }); renderPrinter(); }));
+$("#prAuto").onchange = (e) => Thermal.set({ auto: e.target.checked });
+$("#prBtBox").addEventListener("click", async (e) => {
+  if (e.target.closest("#prChange")) { if (await Thermal.choose()) toast("Printer tersambung"); renderPrinter(); }
+  else if (e.target.closest("#prForget")) { Thermal.forget(); renderPrinter(); }
+});
+$("#btnPrTest").onclick = async () => {
+  const b = $("#btnPrTest"); b.disabled = true;
+  const test = { no: "TES", time: new Date().toISOString(), items: [{ name: "Cetak tes printer", qty: 1, price: 0 }], total: 0, method: "tunai", paid: 0, change: 0 };
+  const ok = await Thermal.print(shop || { name: "IniKasir" }, test);
+  if (ok && Thermal.get().mode === "bt") toast("Tes terkirim ke printer");
+  b.disabled = false; renderPrinter();
+};
 
 /* ---------- Struk ---------- */
 function renderReceipt() {
@@ -1203,7 +1268,7 @@ $("#coGo").onclick = submitCashOut;
 $("#btnEndShift").onclick = openEndShift;
 window.addEventListener("offline", () => { if ($("#view-pick").classList.contains("active")) renderPick(); });
 $("#btnNewTx").onclick = () => closeModal("mReceipt");
-$("#btnPrint").onclick = () => window.print();
+$("#btnPrint").onclick = printLast;
 $("#btnShare").onclick = () => lastTx && shareText(receiptText(shop, lastTx));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { $$(".modal.show").forEach((m) => m.classList.remove("show")); setCartOpen(false); } });
 window.addEventListener("online", () => { flushQueue(); refreshData(true); });

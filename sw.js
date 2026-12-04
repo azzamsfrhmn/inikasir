@@ -2,9 +2,9 @@
 // saat tidak ada sinyal. Data (Supabase) tidak pernah di-cache di sini; penjualan offline
 // disimpan oleh halaman kasir sendiri lalu dikirim saat online.
 // Letaknya di akar situs supaya HP yang dulu memasang kasir di "/" tetap mendapat pembaruan.
-const CACHE = "inikasir-v70";
+const CACHE = "inikasir-v71";
 const SHELL = [
-  "./", "masuk/", "masuk/index.html", "manifest.webmanifest", "kasir/", "kasir/index.html", "config.js", "assets/app.css", "assets/common.js",
+  "./", "masuk/", "masuk/index.html", "manifest.webmanifest", "kasir/", "kasir/index.html", "config.js", "assets/app.css", "assets/common.js", "assets/thermal.js",
   "assets/icons/kasir.svg", "assets/icons/kasir-192.png", "assets/icons/kasir-512.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js",
 ];
