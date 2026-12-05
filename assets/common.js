@@ -56,6 +56,10 @@ const PAY = { tunai: { label: "Tunai", ic: "cash", where: "di laci" }, qris: { l
 let PAY_EXTRA = [];
 function setPayMethods(list) { PAY_EXTRA = Array.isArray(list) ? list.filter((m) => m && m.id && m.name) : []; }
 const isExtraPay = (m) => m !== "tunai" && m !== "qris";
+// Warna tetap per metode tambahan (urutan daftar pemilik), supaya GrabFood dan GoFood tidak sewarna
+const PAY_COLORS = ["#7a3d8c", "#c2580c", "#be185d", "#0e7490", "#a16207", "#57534e", "#4338ca", "#9f1239", "#0f766e", "#78350f"];
+const payColor = (m) => m === "tunai" ? "var(--cash)" : m === "qris" ? "var(--qris)"
+  : (() => { const i = PAY_EXTRA.findIndex((x) => x.id === m); return i < 0 ? "var(--muted)" : PAY_COLORS[i % PAY_COLORS.length]; })();
 const payName = (m) => m === "qris" ? "QRIS" : m === "tunai" ? "Tunai" : ((PAY_EXTRA.find((x) => x.id === m) || {}).name || "Lainnya");
 const payTag = (m, voided) => voided ? `<span class="tag void">Batal</span>`
   : isExtraPay(m) ? `<span class="pay pay-lain">${ic("app")}${esc(payName(m))}</span>`
@@ -72,7 +76,7 @@ function paySplit(c) {
     || (lain ? `<div class="pbox pbox-lain"><div class="k">${ic("app")}Lainnya</div><div class="v num">${rp(lain)}</div></div>` : "");
   const lainLbl = lainList.length === 1 ? esc(payName(lainList[0][0])) : "Lainnya";
   const bar = !all ? "" : lain
-    ? `<div class="pbar pbar3" role="img" aria-label="Tunai ${pt} persen, QRIS ${pq} persen, ${lainLbl} ${100 - pt - pq} persen"><i class="t" style="width:${pt}%"></i><i class="q" style="width:${pq}%"></i><i class="o" style="width:${100 - pt - pq}%"></i></div>
+    ? `<div class="pbar pbar3" role="img" aria-label="Tunai ${pt} persen, QRIS ${pq} persen, ${lainLbl} ${100 - pt - pq} persen"><i class="t" style="width:${pt}%"></i><i class="q" style="width:${pq}%"></i>${lainList.length ? lainList.map(([m, v]) => `<i style="width:${(v / all) * 100}%;background:${payColor(m)}"></i>`).join("") : `<i class="o" style="width:${100 - pt - pq}%"></i>`}</div>
     <div class="pbar-l"><span>Tunai ${pt}%</span><span>QRIS ${pq}%</span><span>${lainLbl} ${100 - pt - pq}%</span></div>`
     : `<div class="pbar" role="img" aria-label="Tunai ${pt} persen, QRIS ${100 - pt} persen"><i class="${pt > 0 && pt < 100 ? "mid" : ""}" style="width:${pt}%"></i></div>
     <div class="pbar-l"><span>Tunai ${pt}%</span><span>QRIS ${100 - pt}%</span></div>`;

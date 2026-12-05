@@ -48,6 +48,7 @@ Data disimpan di [Supabase](https://supabase.com) (paket gratis cukup). Aturan a
    - `026_metode_bayar.sql`: pemilik menambah **metode pembayaran** selain Tunai & QRIS (misalnya GrabFood, ShopeeFood) di Keuangan > Pembayaran; tombolnya muncul di HP kasir. Penjualannya tidak dihitung ke uang laci maupun QRIS.
    - `027_realtime_toko.sql`: perubahan pengaturan toko (misalnya metode bayar baru) **langsung muncul di HP kasir** tanpa muat ulang.
    - `028_rincian_belanja.sql`: penjaga menulis **rincian belanja per barang** (bawang, cabai, bumbu sambal, dll., tidak harus ada di daftar Bahan); pemilik melihat **Modal belanja per barang** di Laporan > Uang.
+   - `029_kas_per_metode.sql`: kotak kas di HP kasir menampilkan **penjualan hari ini per metode tambahan** (GrabFood, GoFood, ...) secara terpisah.
 
 ### 3. Atur login
 Di **Authentication**:

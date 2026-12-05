@@ -1,8 +1,7 @@
 {
-  "version": "1.68",
+  "version": "1.69",
   "date": "2026-12-05",
   "notes": [
-    "HP kasir: tab Bahan sendiri untuk beli bahan per barang; tab Belanja untuk es batu, gas, plastik, dll.",
-    "Form belanja lebih ringkas, teks contoh dikurangi"
+    "GrabFood, GoFood, dll. punya warna sendiri di Keuangan; HP kasir menampilkan penjualan tiap metode di kotak kas"
   ]
 }

@@ -867,3 +867,7 @@ header.top .hdr-stat{margin-left:auto}
   .rb-row{grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr) 36px;grid-template-areas:"n n n x" "q u p p" "t t t t";padding:8px;border:1px solid var(--line);border-radius:var(--r-sm)}
   .rb-head{display:none}
 }
+.kasbox .kas-m{border-top:1px solid var(--line)}
+.kasbox .kas-m.l{border-left:0}
+.kasbox .kas-m.full{grid-column:1/-1}
+.kasbox .kas-m .dot{margin-right:0;flex:none}
