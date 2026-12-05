@@ -1,7 +1,7 @@
 {
-  "version": "1.69",
-  "date": "2026-12-05",
+  "version": "1.70",
+  "date": "2026-12-06",
   "notes": [
-    "GrabFood, GoFood, dll. punya warna sendiri di Keuangan; HP kasir menampilkan penjualan tiap metode di kotak kas"
+    "HP kasir selalu minta hitung uang laci sebelum jualan, walau pemilik sudah isi uang awal di admin"
   ]
 }

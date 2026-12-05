@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=86">
+<link rel="stylesheet" href="../assets/app.css?v=87">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -350,10 +350,10 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=86"></script>
+<script src="../config.js?v=87"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=86"></script>
-<script src="../assets/thermal.js?v=86"></script>
+<script src="../assets/common.js?v=87"></script>
+<script src="../assets/thermal.js?v=87"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -430,7 +430,7 @@ function renderWait() {
   waitMode = closedToday() ? closedWhy : laciNeeded() ? "laci" : "belum";
   if (waitMode === "laci") {
     $("#waitTitle").textContent = "Isi uang laci dulu";
-    $("#waitText").innerHTML = "Toko sudah dibuka, tapi uang laci awal hari ini belum diisi. Hitung uang tunai di laci, isi jumlahnya, lalu tekan <b>Mulai jualan</b>.";
+    $("#waitText").innerHTML = "Sebelum jualan, hitung uang tunai di laci, isi jumlahnya (isi 0 kalau kosong), lalu tekan <b>Mulai jualan</b>.";
     $("#waitOpen").hidden = false; $("#waitCashBox").hidden = false; $("#waitReopen").hidden = true; $("#waitCheck").hidden = true;
     $("#waitOpen").textContent = "Mulai jualan"; $("#waitInfo").textContent = "";
     return;
@@ -454,7 +454,7 @@ async function openStore() {
     const { data, error } = await sb.rpc("set_opening_cash", { p_store: storeId, p_cash: parseNum(v) });
     b.disabled = false; b.textContent = label;
     if (error) return ($("#waitErr").textContent = isNetworkError(error) ? "Tidak ada sinyal. Coba lagi sebentar." : errMsg(error));
-    todayCash = { day: String(data.day).slice(0, 10), cash: data.cash, bank: data.bank, laciSet: true };
+    todayCash = { day: String(data.day).slice(0, 10), cash: data.cash, bank: data.bank, laciSet: true, bankIn: data.bank_in, byMethod: data.by_method || null };
     local.set("inikasir-kasir-kas", todayCash); $("#waitCash").value = "";
     gate(); renderShiftBar(); return toast("Uang laci tersimpan. Selamat jualan!");
   }
