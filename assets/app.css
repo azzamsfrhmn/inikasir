@@ -880,3 +880,8 @@ header.top .hdr-stat{margin-left:auto}
 .lo-row .in{min-height:44px;padding:6px;text-align:center;font-weight:700;font-size:17px}
 .cc-left{margin-top:8px;font-size:13.5px}
 .cc-left b{font-weight:700}
+.am-list{max-height:none}
+.am-list .lo-row{grid-template-columns:minmax(0,1fr) 40px 72px 40px}
+.am-out{color:var(--danger,#b42318);font-weight:600}
+#bhSeg{margin-bottom:12px}
+.am-list .lo-n b{white-space:normal;overflow:visible}

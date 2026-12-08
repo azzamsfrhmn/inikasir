@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=88">
+<link rel="stylesheet" href="../assets/app.css?v=89">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -149,6 +149,22 @@
   <!-- Belanja: karyawan hanya mencatat, tidak bisa mengubah atau menghapus -->
   <section class="page" id="view-belanja">
     <div class="kpage">
+      <div class="seg" id="bhSeg" hidden role="group" aria-label="Beli atau ambil bahan">
+        <button type="button" data-bh="beli" class="active">Beli bahan</button><button type="button" data-bh="ambil">Ambil stok</button>
+      </div>
+      <div id="ambilWrap" class="stack" hidden>
+        <form class="card stack" id="ambilForm" autocomplete="off">
+          <h2 style="margin:0">Ambil stok</h2>
+          <div id="amRows" class="lo-list am-list"></div>
+          <div class="err" id="amErr"></div>
+          <button class="btn primary block" id="amGo">Simpan</button>
+          <p class="muted" style="margin:-4px 0 0;font-size:12.5px;text-align:center">Stok di admin langsung berkurang.</p>
+        </form>
+        <div class="card">
+          <h3 style="margin-bottom:4px">Diambil hari ini</h3>
+          <div class="list" id="amList"></div>
+        </div>
+      </div>
       <form class="card stack" id="expForm" autocomplete="off">
         <h2 style="margin:0" id="exTitle">Belanja</h2>
         <div id="exCatWrap"><label class="f" for="exCat">Untuk apa</label>
@@ -171,7 +187,7 @@
         <button class="btn primary block" id="exGo">Simpan</button>
         <p class="muted" style="margin:-4px 0 0;font-size:12.5px;text-align:center">Tidak bisa diubah setelah disimpan.</p>
       </form>
-      <div class="card">
+      <div class="card" id="exListCard">
         <h3 style="margin-bottom:4px" id="exListTitle">Hari ini</h3>
         <div class="list" id="exList"></div>
       </div>
@@ -355,10 +371,10 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=88"></script>
+<script src="../config.js?v=89"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=88"></script>
-<script src="../assets/thermal.js?v=88"></script>
+<script src="../assets/common.js?v=89"></script>
+<script src="../assets/thermal.js?v=89"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -845,10 +861,11 @@ async function flushQueue() {
   try {
     while (queue.length) {
       const tx = queue[0];
-      if (tx.op === "expense" || tx.op === "material") {   // belanja & stok bahan masuk (migrasi 012)
-        const r = tx.op === "expense"
-          ? await expenseRpc(tx)
+      if (tx.op === "expense" || tx.op === "material" || tx.op === "take") {   // belanja & stok bahan masuk (012), ambil stok (032)
+        const r = tx.op === "expense" ? await expenseRpc(tx)
+          : tx.op === "take" ? await sb.rpc("material_take", { p_id: tx.id, p_material: tx.material_id, p_qty: tx.qty, p_time: tx.time })
           : await matAddRpc(tx);
+        if (r.error && tx.op === "take" && isMissingFn(r.error)) { queueError = "Ambil stok butuh pembaruan database 032. Minta pemilik memasangnya."; break; }
         // bahan sudah dihapus pemilik: catatan ini tidak bisa dikirim, lepaskan supaya antrean tidak macet
         if (r.error && !/Bahan tidak ditemukan/.test(r.error.message || "")) { queueError = isNetworkError(r.error) ? "" : errMsg(r.error); break; }
         queueError = ""; queue.shift(); local.set(K.queue, queue);
@@ -1021,7 +1038,78 @@ $("#rbRows").addEventListener("input", (e) => {
   if (e.target.matches("[data-rp]")) rbTotal();
 });
 $("#rbRows").addEventListener("click", (e) => { const b = e.target.closest("[data-rdel]"); if (b) { b.parentElement.remove(); rbTotal(); } });
+// Tab Bahan punya dua mode: Beli bahan (belanja + rincian) dan Ambil stok (migrasi 032, tanpa harga)
+let bhMode = "beli";
+const AM_KEY = "inikasir-kasir-ambil";
+let amLog = local.get(AM_KEY, []);
+function syncBhMode() {
+  const bahan = kTab === "bahan", ambil = bahan && bhMode === "ambil" && inputOn();
+  $("#bhSeg").hidden = !bahan || !inputOn();
+  $$("#bhSeg button").forEach((b) => b.classList.toggle("active", b.dataset.bh === (ambil ? "ambil" : "beli")));
+  $("#ambilWrap").hidden = !ambil;
+  $("#expForm").hidden = ambil; $("#exListCard").hidden = ambil;
+  return ambil;
+}
+$("#bhSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-bh]"); if (!b) return;
+  bhMode = b.dataset.bh; $("#amErr").textContent = ""; renderExp();
+});
+function renderAmbil() {
+  const mats = (materials || []).slice().sort((a, b) => a.name.localeCompare(b.name, "id"));
+  const keep = {};
+  $$("#amRows [data-am]").forEach((r) => (keep[r.dataset.am] = r.querySelector("input").value));
+  $("#amRows").innerHTML = mats.length ? mats.map((m) => `<div class="lo-row" data-am="${esc(m.id)}">
+      <span class="lo-n"><b>${esc(m.name)}</b><small class="${m.stock <= 0 ? "am-out" : "muted"}">sisa ${fmtQty(m.stock)} ${esc(m.unit || "")}</small></span>
+      <button type="button" class="lo-b" data-amstep="-1" aria-label="Kurangi ${esc(m.name)}">−</button>
+      <input class="in num" inputmode="decimal" maxlength="8" placeholder="0" value="${esc(keep[m.id] || "")}" aria-label="Ambil ${esc(m.name)} (${esc(m.unit || "")})">
+      <button type="button" class="lo-b" data-amstep="1" aria-label="Tambah ${esc(m.name)}">+</button></div>`).join("")
+    : `<div class="empty">Belum ada bahan. Pemilik menambahkannya di admin, menu Produk → Bahan.</div>`;
+  $("#amGo").hidden = !mats.length;
+  const today = dayKey(new Date()), pend = new Set(queue.filter((t) => t.op === "take").map((t) => t.id));
+  const list = amLog.filter((x) => dayKey(x.time) === today);
+  $("#amList").innerHTML = list.length ? list.map((x) => `<div class="it"><div class="grow"><div style="font-weight:600">${esc(x.name)}</div>
+      <div class="muted" style="font-size:13px">${fmtTime(x.time)}${pend.has(x.id) ? ` · <span style="color:var(--warn)">belum terkirim</span>` : ""}</div></div>
+      <div class="num" style="font-weight:700">${fmtQty(x.qty)} ${esc(x.unit || "")}</div></div>`).join("")
+    : `<div class="empty">Belum ada stok yang diambil hari ini.</div>`;
+}
+$("#amRows").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-amstep]"); if (!b) return;
+  const inp = b.parentElement.querySelector("input"), v = parseQty(inp.value || "0");
+  const n = Math.max(0, Math.round(((isNaN(v) ? 0 : v) + Number(b.dataset.amstep)) * 100) / 100);
+  inp.value = n ? fmtQty(n) : "";
+});
+$("#ambilForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#amErr").textContent = "";
+  const picks = [];
+  for (const r of $$("#amRows [data-am]")) {
+    const raw = r.querySelector("input").value.trim(); if (!raw) continue;
+    const m = (materials || []).find((x) => String(x.id) === r.dataset.am), qty = parseQty(raw);
+    if (!m) continue;
+    if (isNaN(qty) || qty < 0 || qty > 1000000) { $("#amErr").textContent = `Jumlah ${m.name} tidak valid.`; return r.querySelector("input").focus(); }
+    if (!qty) continue;
+    if (qty > m.stock) { $("#amErr").textContent = `Stok ${m.name} tinggal ${fmtQty(Math.max(0, m.stock))} ${m.unit || ""}.`; return r.querySelector("input").focus(); }
+    picks.push({ m, qty });
+  }
+  if (!picks.length) return ($("#amErr").textContent = "Isi jumlah bahan yang diambil.");
+  const txt = picks.map((p) => `${p.m.name} ${fmtQty(p.qty)} ${p.m.unit || ""}`.trim()).join(", ");
+  if (!(await ask(`${txt}.\nStok di admin akan berkurang. Setelah disimpan tidak bisa diubah.`, { title: "Ambil stok?", ok: "Simpan" }))) return;
+  const time = new Date().toISOString(), week = Date.now() - 7 * 864e5;
+  picks.forEach((p) => {
+    const id = uuid();
+    queue.push({ op: "take", id, store_id: storeId, material_id: p.m.id, qty: p.qty, time });
+    p.m.stock = Math.round((p.m.stock - p.qty) * 100) / 100;
+    amLog.unshift({ id, name: p.m.name, unit: p.m.unit, qty: p.qty, time });
+  });
+  amLog = amLog.filter((x) => new Date(x.time) > week).slice(0, 200);
+  local.set(AM_KEY, amLog); local.set(K.queue, queue);
+  $$("#amRows input").forEach((i) => (i.value = ""));
+  saveCache(); renderStokDot(); renderExp(); updateBanner();
+  toast("Stok diambil: " + txt);
+  flushQueue();
+});
 function renderExp() {
+  if (syncBhMode()) return renderAmbil();
   syncExMats();
   const cur = $("#exCat").value.trim();
   $("#exCats").innerHTML = EXP_QUICK.filter((c) => c !== "Bahan baku").map((c) => `<button type="button" class="chip${cur === c ? " on" : ""}" data-excat="${esc(c)}">${esc(c)}</button>`).join("");
@@ -1099,7 +1187,7 @@ function parseQty(v) {
 const matState = (m) => (m.stock <= 0 ? "out" : m.min_stock > 0 && m.stock <= m.min_stock ? "low" : "");
 const prodState = (p) => (!p.track_stock ? "" : p.stock <= 0 ? "out" : p.stock <= 5 ? "low" : "");
 function applyPendingMaterials(list) {
-  queue.filter((t) => t.op === "material").forEach((t) => { const m = list.find((x) => x.id === t.material_id); if (m) m.stock += t.qty; });
+  queue.filter((t) => t.op === "material" || t.op === "take").forEach((t) => { const m = list.find((x) => x.id === t.material_id); if (m) m.stock += t.op === "take" ? -t.qty : t.qty; });
   return list;
 }
 let stokTab = "bahan";
