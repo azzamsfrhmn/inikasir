@@ -50,6 +50,7 @@ Data disimpan di [Supabase](https://supabase.com) (paket gratis cukup). Aturan a
    - `028_rincian_belanja.sql`: penjaga menulis **rincian belanja per barang** (bawang, cabai, bumbu sambal, dll., tidak harus ada di daftar Bahan); pemilik melihat **Modal belanja per barang** di Laporan > Uang.
    - `029_kas_per_metode.sql`: kotak kas di HP kasir menampilkan **penjualan hari ini per metode tambahan** (GrabFood, GoFood, ...) secara terpisah.
    - `030_laci_wajib_kasir.sql`: penjaga **selalu** menghitung uang laci di HP kasir sebelum jualan, walau pemilik sudah mengisi uang awal di admin.
+   - `031_sisa_makanan.sql`: saat tutup toko, penjaga menjawab **ada sisa makanan yang belum laku?** dan mengisi jumlah per produk; pemilik melihatnya di Keuangan & Laporan.
 
 ### 3. Atur login
 Di **Authentication**:

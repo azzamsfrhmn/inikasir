@@ -1,7 +1,7 @@
 {
-  "version": "1.70",
-  "date": "2026-12-06",
+  "version": "1.71",
+  "date": "2026-12-09",
   "notes": [
-    "HP kasir selalu minta hitung uang laci sebelum jualan, walau pemilik sudah isi uang awal di admin"
+    "Tutup toko: penjaga mengisi sisa makanan yang belum laku; pemilik melihatnya di Keuangan dan Laporan"
   ]
 }

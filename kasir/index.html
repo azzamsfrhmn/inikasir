@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=87">
+<link rel="stylesheet" href="../assets/app.css?v=88">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -259,6 +259,11 @@
   </div>
   <div><label class="f" for="clsNote">Catatan <span id="clsNoteReq" class="muted">(opsional)</span></label>
     <textarea class="in" id="clsNote" rows="3" maxlength="300" placeholder="Contoh: kurang Rp5.000, tadi dipakai beli plastik lupa dicatat"></textarea></div>
+  <div><div class="f">Ada sisa makanan yang belum laku?</div>
+    <div class="seg pick" id="clsLeftSeg" style="margin:0" role="group" aria-label="Ada sisa makanan?">
+      <button type="button" data-left="0">Tidak ada</button><button type="button" data-left="1">Ada</button>
+    </div>
+    <div id="clsLeftList" class="lo-list" hidden></div></div>
   <div class="err" id="clsErr"></div>
   <button class="btn primary block" id="clsGo" style="min-height:50px;font-size:16px">Tutup toko</button>
 </form></div>
@@ -350,10 +355,10 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=87"></script>
+<script src="../config.js?v=88"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=87"></script>
-<script src="../assets/thermal.js?v=87"></script>
+<script src="../assets/common.js?v=88"></script>
+<script src="../assets/thermal.js?v=88"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -490,6 +495,7 @@ async function closeStore() {
   await loadTodayCash();   // angka terbaru dari server sebagai pembanding
   ["#clsCash", "#clsBank", "#clsNote"].forEach((id) => ($(id).value = ""));
   $("#clsErr").textContent = ""; closeCompare();
+  leftChoice = null; renderLeftover();
   openModal("mClose"); setTimeout(() => $("#clsCash").focus(), 60);
 }
 // Bandingkan hasil hitung dengan catatan aplikasi; ada selisih -> catatan wajib
@@ -512,14 +518,54 @@ function closeCompare() {
   return need;
 }
 ["#clsCash", "#clsBank"].forEach((id) => $(id).addEventListener("input", closeCompare));
+// Sisa makanan yang belum laku (migrasi 031): pilih Tidak ada / Ada, lalu isi jumlah per produk
+let leftChoice = null;
+function renderLeftover() {
+  $$("#clsLeftSeg button").forEach((b) => b.classList.toggle("active", leftChoice != null && b.dataset.left === (leftChoice ? "1" : "0")));
+  const box = $("#clsLeftList");
+  box.hidden = !leftChoice;
+  if (!leftChoice) { box.innerHTML = ""; return; }
+  if (box.children.length) return;
+  box.innerHTML = products.length ? products.map((p) => `<div class="lo-row" data-lo="${esc(p.id)}">
+      <span class="lo-n"><b>${esc(p.name)}</b><small class="muted">${rp(p.price)}</small></span>
+      <button type="button" class="lo-b" data-lostep="-1" aria-label="Kurangi ${esc(p.name)}">−</button>
+      <input class="in num" inputmode="numeric" maxlength="5" placeholder="0" aria-label="Sisa ${esc(p.name)}">
+      <button type="button" class="lo-b" data-lostep="1" aria-label="Tambah ${esc(p.name)}">+</button></div>`).join("")
+    : `<div class="muted" style="font-size:13px">Belum ada produk.</div>`;
+}
+$("#clsLeftSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-left]"); if (!b) return;
+  leftChoice = b.dataset.left === "1"; $("#clsErr").textContent = ""; renderLeftover();
+  if (leftChoice) $("#clsLeftList input")?.focus();
+});
+$("#clsLeftList").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-lostep]"); if (!b) return;
+  const inp = b.parentElement.querySelector("input");
+  inp.value = Math.max(0, (parseInt(inp.value, 10) || 0) + Number(b.dataset.lostep)) || "";
+});
+$("#clsLeftList").addEventListener("input", (e) => { if (e.target.matches("input")) e.target.value = e.target.value.replace(/\D/g, "").slice(0, 5); });
+function leftoverItems() {
+  return $$("#clsLeftList [data-lo]").map((r) => {
+    const p = products.find((x) => String(x.id) === r.dataset.lo), qty = parseInt(r.querySelector("input").value, 10) || 0;
+    return p && qty > 0 ? { product_id: String(p.id), name: p.name.slice(0, 60), qty, price: p.price || 0 } : null;
+  }).filter(Boolean);
+}
 $("#closeForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const c = $("#clsCash").value.trim(), b = $("#clsBank").value.trim(), note = $("#clsNote").value.trim();
   if (c === "" || b === "") return ($("#clsErr").textContent = "Isi uang di laci dan uang masuk QRIS/transfer (isi 0 kalau tidak ada).");
   if (closeCompare() && !note) { $("#clsErr").textContent = "Ada selisih. Tulis catatan penjelasannya dulu."; return $("#clsNote").focus(); }
+  if (leftChoice == null) return ($("#clsErr").textContent = "Pilih dulu: ada sisa makanan atau tidak.");
+  const left = leftChoice ? leftoverItems() : [];
+  if (leftChoice && !left.length) { $("#clsErr").textContent = "Isi jumlah sisa makanannya, atau pilih Tidak ada."; return $("#clsLeftList input")?.focus(); }
   $("#clsErr").textContent = "";
   const btn = $("#clsGo"); btn.disabled = true; btn.textContent = "Menutup...";
-  let { error } = await sb.rpc("close_today", { p_store: storeId, p_cash: parseNum(c), p_bank: parseNum(b), p_note: note });
+  const args = { p_store: storeId, p_cash: parseNum(c), p_bank: parseNum(b), p_note: note };
+  let { error } = await sb.rpc("close_today", { ...args, p_leftover: left });
+  if (error && isMissingFn(error)) {   // 031 belum dipasang: sisa makanan ditulis di catatan
+    const txt = left.length ? "Sisa: " + left.map((i) => `${i.name} ${i.qty}`).join(", ") : "";
+    ({ error } = await sb.rpc("close_today", { ...args, p_note: [note, txt].filter(Boolean).join(" · ").slice(0, 300) }));
+  }
   if (error && isMissingFn(error)) ({ error } = await sb.rpc("close_today", { p_store: storeId }));   // 025 belum dipasang
   btn.disabled = false; btn.textContent = "Tutup toko";
   if (error) return ($("#clsErr").textContent = isNetworkError(error) ? "Tidak ada sinyal. Coba lagi sebentar." : errMsg(error));

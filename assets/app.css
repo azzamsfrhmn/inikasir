@@ -871,3 +871,12 @@ header.top .hdr-stat{margin-left:auto}
 .kasbox .kas-m.l{border-left:0}
 .kasbox .kas-m.full{grid-column:1/-1}
 .kasbox .kas-m .dot{margin-right:0;flex:none}
+.lo-list{display:flex;flex-direction:column;gap:6px;margin-top:8px;max-height:40vh;overflow:auto}
+.lo-row{display:grid;grid-template-columns:minmax(0,1fr) 40px 64px 40px;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r-sm)}
+.lo-n{min-width:0}
+.lo-n b{display:block;font-size:14.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lo-n small{font-size:12px}
+.lo-b{width:40px;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);font-size:20px;font-weight:700;color:var(--ink)}
+.lo-row .in{min-height:44px;padding:6px;text-align:center;font-weight:700;font-size:17px}
+.cc-left{margin-top:8px;font-size:13.5px}
+.cc-left b{font-weight:700}
