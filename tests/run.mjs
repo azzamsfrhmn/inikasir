@@ -36,7 +36,7 @@ for (const [file, migs] of runs) {
   if (r.status !== 0 && fail === 0) console.log(out.slice(-2000));
 }
 // uji gaya baru (modul)
-for (const mod of ["template.test.mjs", "nama-hp.test.mjs", "realtime.test.mjs", "kategori.test.mjs", "reset.test.mjs", "reset-periode.test.mjs", "karyawan-input.test.mjs", "hp-tetap.test.mjs", "uang-awal.test.mjs", "kas-kasir.test.mjs", "resep.test.mjs", "harga-bahan.test.mjs", "tutup-toko.test.mjs", "info-perangkat.test.mjs", "kasir-buka.test.mjs", "tutup-hitung.test.mjs", "metode-bayar.test.mjs", "realtime-toko.test.mjs", "rincian-belanja.test.mjs", "kas-per-metode.test.mjs", "laci-wajib.test.mjs", "sisa-makanan.test.mjs", "ambil-stok.test.mjs"]) {
+for (const mod of ["template.test.mjs", "nama-hp.test.mjs", "realtime.test.mjs", "kategori.test.mjs", "reset.test.mjs", "reset-periode.test.mjs", "karyawan-input.test.mjs", "hp-tetap.test.mjs", "uang-awal.test.mjs", "kas-kasir.test.mjs", "resep.test.mjs", "harga-bahan.test.mjs", "tutup-toko.test.mjs", "info-perangkat.test.mjs", "kasir-buka.test.mjs", "tutup-hitung.test.mjs", "metode-bayar.test.mjs", "realtime-toko.test.mjs", "rincian-belanja.test.mjs", "kas-per-metode.test.mjs", "laci-wajib.test.mjs", "sisa-makanan.test.mjs", "ambil-stok.test.mjs", "aplikasi-rekening.test.mjs"]) {
   const run = (await import(new URL(`./db/${mod}`, import.meta.url))).default;
   if (await run()) failed++;
 }

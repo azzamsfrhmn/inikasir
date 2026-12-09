@@ -71,7 +71,7 @@ function paySplit(c) {
   const box = (m, v, n) => `<div class="pbox pbox-${m}"><div class="k">${ic(PAY[m].ic)}${PAY[m].label}<span>${PAY[m].where}</span></div>
     <div class="v num">${rp(v)}</div>${n != null ? `<div class="s">${n} transaksi</div>` : ""}</div>`;
   const lainList = Object.entries(c.byLain || {}).sort((a, b) => b[1] - a[1]);
-  const lainBox = lainList.map(([m, v]) => `<div class="pbox pbox-lain"><div class="k">${ic("app")}${esc(payName(m))}<span>tidak masuk laci</span></div>
+  const lainBox = lainList.map(([m, v]) => `<div class="pbox pbox-lain"><div class="k">${ic("app")}${esc(payName(m))}<span>masuk rekening</span></div>
     <div class="v num">${rp(v)}</div>${c.nBy && c.nBy[m] != null ? `<div class="s">${c.nBy[m]} transaksi</div>` : ""}</div>`).join("")
     || (lain ? `<div class="pbox pbox-lain"><div class="k">${ic("app")}Lainnya</div><div class="v num">${rp(lain)}</div></div>` : "");
   const lainLbl = lainList.length === 1 ? esc(payName(lainList[0][0])) : "Lainnya";

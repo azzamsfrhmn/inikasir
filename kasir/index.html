@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/app.css?v=89">
+<link rel="stylesheet" href="../assets/app.css?v=90">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="../assets/icons/kasir.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/kasir-192.png">
@@ -241,7 +241,7 @@
       <div class="muted" style="font-size:14px">Pesanan lewat <b id="lainName"></b></div>
       <div class="num" id="lainAmount" style="font-size:36px;font-weight:800;margin-top:4px">Rp0</div>
     </div>
-    <div class="note">Uangnya dibayar lewat aplikasi, jadi <b>tidak masuk laci</b> dan tidak dihitung di QRIS.</div>
+    <div class="note">Uangnya dibayar lewat aplikasi dan masuk ke <b>rekening</b>, bukan ke laci.</div>
   </div>
   <button class="btn primary block" id="btnFinish" style="margin-top:16px">Selesaikan</button>
 </div></div>
@@ -268,7 +268,7 @@
     <div class="cl-cmp" id="clsCashCmp"></div>
   </div>
   <div class="cl-field">
-    <label class="f" for="clsBank">Uang masuk QRIS / transfer hari ini</label>
+    <label class="f" for="clsBank">Uang masuk rekening hari ini <span class="muted" id="clsBankHint" style="font-weight:400">(QRIS / transfer)</span></label>
     <input class="in num" id="clsBank" inputmode="numeric" placeholder="0" style="font-size:20px;font-weight:700">
     <div class="cl-cmp" id="clsBankCmp"></div>
     <small class="muted" style="font-size:12px">Cek total uang masuk hari ini di HP / aplikasi bank atau QRIS.</small>
@@ -371,10 +371,10 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../config.js?v=89"></script>
+<script src="../config.js?v=90"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/common.js?v=89"></script>
-<script src="../assets/thermal.js?v=89"></script>
+<script src="../assets/common.js?v=90"></script>
+<script src="../assets/thermal.js?v=90"></script>
 <script>
 "use strict";
 const K = { store: "inikasir-kasir-store", cache: "inikasir-kasir-cache", queue: "inikasir-kasir-queue", shift: "inikasir-kasir-shift", cash: "inikasir-kasir-cash",
@@ -510,6 +510,7 @@ async function closeStore() {
   if (cart.length) return toast("Masih ada pesanan di keranjang. Selesaikan atau kosongkan dulu.");
   await loadTodayCash();   // angka terbaru dari server sebagai pembanding
   ["#clsCash", "#clsBank", "#clsNote"].forEach((id) => ($(id).value = ""));
+  $("#clsBankHint").textContent = "(" + ["QRIS", ...PAY_EXTRA.filter((m) => !m.off).map((m) => m.name), "transfer"].join(", ") + ")";
   $("#clsErr").textContent = ""; closeCompare();
   leftChoice = null; renderLeftover();
   openModal("mClose"); setTimeout(() => $("#clsCash").focus(), 60);
@@ -569,7 +570,7 @@ function leftoverItems() {
 $("#closeForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const c = $("#clsCash").value.trim(), b = $("#clsBank").value.trim(), note = $("#clsNote").value.trim();
-  if (c === "" || b === "") return ($("#clsErr").textContent = "Isi uang di laci dan uang masuk QRIS/transfer (isi 0 kalau tidak ada).");
+  if (c === "" || b === "") return ($("#clsErr").textContent = "Isi uang di laci dan uang masuk rekening (isi 0 kalau tidak ada).");
   if (closeCompare() && !note) { $("#clsErr").textContent = "Ada selisih. Tulis catatan penjelasannya dulu."; return $("#clsNote").focus(); }
   if (leftChoice == null) return ($("#clsErr").textContent = "Pilih dulu: ada sisa makanan atau tidak.");
   const left = leftChoice ? leftoverItems() : [];
@@ -644,7 +645,7 @@ function pendingCash() {
   queue.forEach((t) => {
     if (!t.time || dayKey(new Date(t.time)) !== k) return;
     if (!t.op && t.total && (t.method === "qris" || t.method === "tunai")) r[t.method === "qris" ? "bank" : "cash"] += t.total;
-    else if (!t.op && t.total && t.method) r.by[t.method] = (r.by[t.method] || 0) + t.total;
+    else if (!t.op && t.total && t.method) { r.by[t.method] = (r.by[t.method] || 0) + t.total; r.bank += t.total; }   // GrabFood dll. masuk rekening (033)
     else if (t.op === "expense") r[t.via === "bank" ? "bank" : "cash"] -= t.amount;
   });
   return r;

@@ -52,6 +52,7 @@ Data disimpan di [Supabase](https://supabase.com) (paket gratis cukup). Aturan a
    - `030_laci_wajib_kasir.sql`: penjaga **selalu** menghitung uang laci di HP kasir sebelum jualan, walau pemilik sudah mengisi uang awal di admin.
    - `031_sisa_makanan.sql`: saat tutup toko, penjaga menjawab **ada sisa makanan yang belum laku?** dan mengisi jumlah per produk; pemilik melihatnya di Keuangan & Laporan.
    - `032_ambil_stok.sql`: penjaga **Ambil stok** bahan dari HP kasir (tab Bahan, tanpa harga); stok bahan di admin langsung berkurang.
+   - `033_aplikasi_ke_rekening.sql`: penjualan **GrabFood, GoFood, dll.** dihitung masuk **Rekening** (bukan laci), di HP kasir dan saat tutup toko.
 
 ### 3. Atur login
 Di **Authentication**:
